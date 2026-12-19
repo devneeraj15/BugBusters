@@ -1,0 +1,9 @@
+# Runtime state. scripts/reset_demo.sh copies ps6_seed_app/seed_app to runtime/seed_app and the
+# server runs from that copy, so the committed seed files stay pristine.
+runtime/
+governance.db
+governance.db-journal
+governance/keys/
+*.tmp
+__pycache__/
+*.pyc

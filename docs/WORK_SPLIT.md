@@ -1,11 +1,19 @@
 # Division of Work: Antigravity (P1) and Claude (P2)
 
-Two workers, strictly separate files, so nobody edits the same file. See [PLAN.md](PLAN.md) for the timeline.
+Two workers, strictly separate files, so nobody edits the same file. Both commit to one branch and one pull request; commit messages start with `p1:` or `p2:`. See [PLAN.md](PLAN.md) for the timeline.
+
+## Status
+
+| Owner | Done | Next |
+|---|---|---|
+| P2 (Claude) | `identity`, `ledger`, `policy`, `lineage`, `erasure`, `breach_rules`, `notices`, `certificate`, data map, policy config, EN/HI/KN templates, 3-tab dashboard, fixtures, `LIMITATIONS.md`, 37 unit tests | Live-API fit check, `DESIGN.md` diagram, Alt B items, pitch material (see the skill file) |
+| P1 (Antigravity) | `contracts.py` seeded; seed app copied unchanged | Everything in [ANTIGRAVITY_BRIEF.md](ANTIGRAVITY_BRIEF.md): drop-in server, `governance.db`, consent enforcement, orchestrator, retention, API, scripts, e2e tests |
 
 | | P1: Google Antigravity user | P2: Claude user |
 |---|---|---|
 | Role | **Runtime and integration**: server, hooks, database, orchestration, tests against the live app, releases | **Engine and content**: pure logic modules, certificates, notices, dashboard, docs |
-| Branch | `p1/runtime` (only P1 merges into `main`) | `p2/engine` |
+| Briefing | [ANTIGRAVITY_BRIEF.md](ANTIGRAVITY_BRIEF.md) + [AGENTS.md](../AGENTS.md) | [.claude/skills/consentmesh-p2/SKILL.md](../.claude/skills/consentmesh-p2/SKILL.md) + [AGENTS.md](../AGENTS.md) |
+| Branch | `feat/phase2-consentmesh` (one shared branch, one PR) | same branch |
 | Rule | Owns every side effect (writes, `os.replace`, commits) | Pure functions; takes paths/connections as arguments; never touches live files |
 | Backup for | P2's modules if they fail tests twice | P1's SHOULD items if P1 is blocked |
 
@@ -30,12 +38,14 @@ Two workers, strictly separate files, so nobody edits the same file. See [PLAN.m
 | `governance/gov/notices.py` | P2 | Alerts, retention notice, regulator draft |
 | `governance/gov/certificate.py` | P2 | Build, Ed25519 sign/verify, HTML |
 | `governance/config/*.json` | P2 | `data_map.json`, `policy.json` |
+| `AGENTS.md`, `docs/ANTIGRAVITY_BRIEF.md` | P1 content, shared rules | Agent briefs |
+| `CLAUDE.md`, `.claude/skills/consentmesh-p2/` | P2 | Claude brief |
 | `governance/templates/` | P2 | EN / HI / KN notices, certificate HTML |
 | `governance/dashboard/`, `fixtures/` | P2 | Vanilla JS, built against fixtures first |
 | `governance/tests/unit/` | P2 | `python -m unittest discover tests/unit` |
 | `governance/tests/e2e/` | P1 | Live tests on :8000 plus sqlite assertions |
 | `governance/scripts/` | P1 | `check_ownership.sh`, `reset_demo.sh`, `demo.sh`, `restore_backup.py`, `verify_cert.py` |
-| `pristine/` | P1 | Snapshot of seed data for reset |
+| `runtime/` | P1 (gitignored) | Working copy of the seed app made by `reset_demo.sh` |
 | `docs/LIMITATIONS.md`, `DESIGN.md`, `CONTRACT_CHANGES.md` | P2 | |
 | `docs/PLAN.md`, `docs/WORK_SPLIT.md`, `README.md` | shared | Plan files are updated by whoever changes the plan |
 
@@ -74,7 +84,7 @@ Tip: start every session on Sonnet 5.5, escalate to Opus 5.5 when a module fails
 
 ## Sync rules
 
-- `main` is always runnable; only P1 merges. P2 runs `git pull --rebase origin main` before each push.
-- Merge at checkpoints H0.75, H3.5, H6, H7.75, and whenever a P2 module's unit tests go green.
-- `shop.db`, `governance.db`, `logs/`, `data/` change at runtime and are gitignored; tests use a temp copy of `pristine/`.
-- `scripts/check_ownership.sh` pre-commit hook rejects commits touching the other worker's paths.
+- Both workers push to `feat/phase2-consentmesh`. Run `git pull --rebase origin feat/phase2-consentmesh` before every push, and stage only paths you own.
+- The PR is merged into `main` at the end, after the H7.75 checkpoint (demo passes twice, unit and e2e tests green).
+- The server runs from `runtime/seed_app`, a copy made by `scripts/reset_demo.sh`; the committed `ps6_seed_app/` stays pristine. Unit tests use a temp copy.
+- `scripts/check_ownership.sh` (P1) is a pre-commit hook that reads `WORKER=p1|p2` and rejects staged paths owned by the other worker.

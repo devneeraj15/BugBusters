@@ -28,27 +28,43 @@ Full design and decisions: [docs/PLAN.md](docs/PLAN.md). Test-by-test requiremen
 | | P1: Google Antigravity | P2: Claude |
 |---|---|---|
 | Focus | Runtime: server hooks, database, orchestration, e2e tests, releases | Engine: ledger, policy, lineage, erasure, breach rules, certificates, notices, dashboard, docs |
-| Branch | `p1/runtime` (merges into `main`) | `p2/engine` |
+| Brief | [docs/ANTIGRAVITY_BRIEF.md](docs/ANTIGRAVITY_BRIEF.md) | [.claude/skills/consentmesh-p2/SKILL.md](.claude/skills/consentmesh-p2/SKILL.md) |
+| Branch | one shared branch, `feat/phase2-consentmesh`, one pull request | same |
 | Models | Strongest Gemini model available in Antigravity | Sonnet 5.5 by default, Opus 5.5 for erasure/lineage/certificate/ledger, Haiku 5.5 for scouting |
 
-File-by-file split, per-requirement split and model guidance: [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md).
+Shared rules for any AI agent: [AGENTS.md](AGENTS.md). File-by-file split, per-requirement split, status and
+model guidance: [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md).
+
+**Status:** P2 engine modules, config, templates, dashboard, fixtures and 37 unit tests are in. P1 runtime
+(server hooks, `governance.db`, orchestrator, scheduler, API, e2e tests) is the next piece.
 
 Timeline (9 h): contract lock (H0 to 0.75), core engine (to H3.5), erasure, retention and breach
 (to H6), dashboard integration and hardening (to H7.75), freeze and submit (to H9).
 
-## Planned layout
+## Layout
 
 ```
-ps6_seed_app/seed_app/    provided seed app (untouched)
+ps6_seed_app/seed_app/    provided seed app (untouched; the server runs from a copy in runtime/)
 governance/
-  run_governed.py         entrypoint: python governance/run_governed.py
-  gov/                    engine and runtime modules (see WORK_SPLIT.md)
-  config/  templates/  dashboard/  fixtures/  tests/  scripts/
-pristine/                 snapshot of seed data for reset
-docs/                     PLAN.md, WORK_SPLIT.md, LIMITATIONS.md, DESIGN.md
+  run_governed.py         [P1, to do] entrypoint
+  gov/                    contracts, identity, ledger, policy, lineage, erasure, breach_rules,
+                          notices, certificate  (P2, done)  + store, hooks, api, orchestrator,
+                          scheduler  (P1, to do)
+  config/  templates/  dashboard/  fixtures/   P2, done
+  tests/unit/             P2, done      tests/e2e/ scripts/   P1, to do
+docs/                     PLAN, WORK_SPLIT, ANTIGRAVITY_BRIEF, LIMITATIONS, DESIGN, CONTRACT_CHANGES
+AGENTS.md  CLAUDE.md  .claude/skills/consentmesh-p2/
 ```
 
-## Run (once built)
+## Try it now (engine only)
+
+```
+python -m unittest discover governance/tests/unit
+python -m http.server 8765 --bind 127.0.0.1 --directory governance
+# open http://127.0.0.1:8765/dashboard/index.html?fixtures=1   (sample data, no server needed)
+```
+
+## Run the full app (once P1's runtime is built)
 
 Needs Python 3 and the `cryptography` package only. No internet, no database server.
 

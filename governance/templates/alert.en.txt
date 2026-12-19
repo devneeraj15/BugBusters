@@ -1,0 +1,14 @@
+DRAFT - review before sending
+Subject: A privacy incident involving your details
+
+Hello $first_name,
+
+What happened: On $when, a large download of customer records was detected on our system. Your record was included.
+
+Which of your details: $details
+
+Likely effect: Your details could be used to contact you when you do not want it, or in attempts at fraud. We have not confirmed any misuse so far.
+
+What you can do: Do not share OTPs or passwords with anyone. Be careful with calls or messages that say they are from us and ask for money or codes.
+
+Who to contact: $contact
