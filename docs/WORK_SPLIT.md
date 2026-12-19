@@ -6,8 +6,9 @@ Two workers, strictly separate files, so nobody edits the same file. Both commit
 
 | Owner | Done | Next |
 |---|---|---|
-| P2 (Claude) | `identity`, `ledger`, `policy`, `lineage`, `erasure`, `breach_rules`, `notices`, `certificate`, data map, policy config, EN/HI/KN templates, 3-tab dashboard, fixtures, `LIMITATIONS.md`, 37 unit tests | Live-API fit check, `DESIGN.md` diagram, Alt B items, pitch material (see the skill file) |
-| P1 (Antigravity) | `contracts.py` seeded; seed app copied unchanged | Everything in [ANTIGRAVITY_BRIEF.md](ANTIGRAVITY_BRIEF.md): drop-in server, `governance.db`, consent enforcement, orchestrator, retention, API, scripts, e2e tests |
+| P2 (Claude) | `identity`, `ledger`, `policy`, `lineage`, `erasure`, `breach_rules`, `notices`, `certificate`, data map, policy config, EN/HI/KN templates, 3-tab dashboard, fixtures, `LIMITATIONS.md`, `RCA.md`, `MODULES.md`, 37 unit tests | Hand off to P3 (Claude) for Phase 3/4 polish |
+| P1 (Antigravity) | `contracts.py`, `run_governed.py`, `store.py`, `hooks.py`, `api.py` (incl. Alt B `/certificates/<id>/verify`, `/minors`, `/at-rest-scan`), `orchestrator.py`, `scheduler.py`, all 6 scripts (`reset_demo.sh`, `check_ownership.sh`, `demo.sh`, `restore_backup.py`, `verify_cert.py`, `verify_submission.sh`), P1 unit + E2E suites, PPT | Done |
+| P3 (Claude) | Phase 3/4 integration & polish (`WORKER=p3` on `main`) | Wire Alt B dashboard UI (`/minors`, `/at-rest-scan`, cert verify button), expand P2 unit tests, complete `docs/DESIGN.md` Mermaid + trade-offs, fluent-speaker review of HI/KN templates, `docs/JUDGE_QA.md`, final submission |
 
 | | P1: Google Antigravity user | P2: Claude user |
 |---|---|---|
@@ -84,7 +85,6 @@ Tip: start every session on Sonnet 5.5, escalate to Opus 5.5 when a module fails
 
 ## Sync rules
 
-- Both workers push to `feat/phase2-consentmesh`. Run `git pull --rebase origin feat/phase2-consentmesh` before every push, and stage only paths you own.
-- The PR is merged into `main` at the end, after the H7.75 checkpoint (demo passes twice, unit and e2e tests green).
-- The server runs from `runtime/seed_app`, a copy made by `scripts/reset_demo.sh`; the committed `ps6_seed_app/` stays pristine. Unit tests use a temp copy.
-- `scripts/check_ownership.sh` (P1) is a pre-commit hook that reads `WORKER=p1|p2` and rejects staged paths owned by the other worker.
+- Active integration branch is `main` (and feature PRs from forks merge into `main`). Run `git pull --rebase origin main` before every push.
+- The server runs from `runtime/seed_app`, a copy made by `governance/scripts/reset_demo.sh`; the committed `ps6_seed_app/` stays pristine. Unit tests use a temp copy.
+- `governance/scripts/check_ownership.sh` is a pre-commit hook that reads `WORKER=p1|p2|p3` and protects `ps6_seed_app/` (with `p1`/`p2` strictly separated and `p3` allowed across governance, dashboard, tests, scripts, and docs for Phase 3/4 polish).

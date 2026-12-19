@@ -37,6 +37,12 @@ a numbered entry here; P1 applies it to `contracts.py` at the next checkpoint. N
 - Retention: erasure waits until a notice was sent at least 48 hours earlier; a notice sent late moves the promised erase date out. `due_erasures` in the queue follows the same rule. `retention/run` also returns `failed`.
 - `ledger.verify` also compares the `ts`, `sim_ts`, `type`, `subject_ref` and `actor` columns with the hashed payload.
 
+## Alternative B endpoints (added by P1, ready for P3 dashboard integration)
+
+- `GET /gov/api/certificates/<cert_id>/verify`: verifies Ed25519 signature, checks ledger integrity, and confirms `ledger_head_hash` exists in `ledger` (`{cert_id, valid, fingerprint, ledger_head_hash, ledger_anchored, ledger_ok, guidance}`).
+- `GET /gov/api/minors`: counts users under 18 at `sim_now` and checks `marketing_list` overlap + guardian/consent state without returning raw PII (`{total_minors, in_marketing_list, unverified_in_marketing_list, minors, guidance}`).
+- `GET /gov/api/at-rest-scan`: scans `data/exports/orders_export_2026-11.json` read-only and returns remaining vs blanked shipping PII counts (`{location, exists, total_rows, rows_with_pii, rows_without_pii, pii_fields, guidance}`).
+
 ## Open requests
 
 None.

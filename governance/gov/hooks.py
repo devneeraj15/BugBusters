@@ -133,9 +133,11 @@ def make_governed_handler(
         if f == "app.log":
             m = _LOG_USER_RE.search(line)
             if m and store.is_erased_subject(m.group(1)):
-                user_rows = orig_q("SELECT * FROM users WHERE id=?", (m.group(1),))
-                if user_rows:
-                    line = identity.redact_text(line, identity.identifier_set(user_rows[0]))
+                line = breach_rules.EMAIL_RE.sub("[email-erased]", line)
+                line = identity.PHONE_RE.sub("[phone-erased]", line)
+                line = re.sub(r"\bname=.*?(?=\s+(?:phone|email|total|address|ip)=|$)", "name=[name-erased]", line)
+                line = re.sub(r"\baddress=.*$", "address=[address-erased]", line)
+                line = re.sub(r'msg="[^"]*"', 'msg="[erased]"', line)
         orig_log(f, line)
 
     app_module.q = wrapped_q

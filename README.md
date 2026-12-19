@@ -35,8 +35,11 @@ Full design and decisions: [docs/PLAN.md](docs/PLAN.md). Test-by-test requiremen
 Shared rules for any AI agent: [AGENTS.md](AGENTS.md). File-by-file split, per-requirement split, status and
 model guidance: [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md).
 
-**Status:** P2 engine modules, config, templates, dashboard, fixtures and 37 unit tests are in. P1 runtime
-(server hooks, `governance.db`, orchestrator, scheduler, API, e2e tests) is the next piece.
+**Status:** P2 engine modules (`37` unit tests) and P1 runtime (`run_governed.py`, `store.py`,
+`hooks.py`, `api.py`, `orchestrator.py`, `scheduler.py`, scripts, and E2E/component tests) are
+complete on `main`, including QA fixes ([docs/RCA.md](docs/RCA.md)) and Alternative B backend
+endpoints (`/gov/api/minors`, `/gov/api/at-rest-scan`, `/gov/api/certificates/<id>/verify`).
+Next: **P3 (Claude)** dashboard wiring for Alternative B, `DESIGN.md`, and final polish.
 
 Timeline (9 h): contract lock (H0 to 0.75), core engine (to H3.5), erasure, retention and breach
 (to H6), dashboard integration and hardening (to H7.75), freeze and submit (to H9).
@@ -46,34 +49,35 @@ Timeline (9 h): contract lock (H0 to 0.75), core engine (to H3.5), erasure, rete
 ```
 ps6_seed_app/seed_app/    provided seed app (untouched; the server runs from a copy in runtime/)
 governance/
-  run_governed.py         [P1, to do] entrypoint
+  run_governed.py         [P1, done] entrypoint
   gov/                    contracts, identity, ledger, policy, lineage, erasure, breach_rules,
                           notices, certificate  (P2, done)  + store, hooks, api, orchestrator,
-                          scheduler  (P1, to do)
+                          scheduler  (P1, done)
   config/  templates/  dashboard/  fixtures/   P2, done
-  tests/unit/             P2, done      tests/e2e/ scripts/   P1, to do
-docs/                     PLAN, WORK_SPLIT, ANTIGRAVITY_BRIEF, LIMITATIONS, DESIGN, CONTRACT_CHANGES
+  tests/unit/             P2, done      tests/e2e/ scripts/   P1, done
+docs/                     PLAN, WORK_SPLIT, ANTIGRAVITY_BRIEF, LIMITATIONS, DESIGN, CONTRACT_CHANGES, RCA, MODULES
 AGENTS.md  CLAUDE.md  .claude/skills/consentmesh-p2/
 ```
 
 ## Try it now (engine only)
 
 ```
-python -m unittest discover governance/tests/unit
-python -m http.server 8765 --bind 127.0.0.1 --directory governance
+python3 -m unittest discover governance/tests/unit
+python3 -m http.server 8765 --bind 127.0.0.1 --directory governance
 # open http://127.0.0.1:8765/dashboard/index.html?fixtures=1   (sample data, no server needed)
 ```
 
-## Run the full app (once P1's runtime is built)
+## Run the full app
 
 Needs Python 3 and the `cryptography` package only. No internet, no database server.
 
 ```
-scripts/reset_demo.sh                    # restore seed data from pristine/
-python governance/run_governed.py        # app + governance on http://localhost:8000
-# dashboard: http://localhost:8000/gov/
-python -m unittest discover governance/tests/unit
-python -m unittest discover governance/tests/e2e
+bash governance/scripts/reset_demo.sh    # restore seed data from pristine/
+python3 governance/run_governed.py       # app + governance on http://127.0.0.1:8000
+# dashboard: http://127.0.0.1:8000/gov/
+python3 -m unittest discover governance/tests/unit
+python3 -m unittest discover governance/tests/e2e
+bash governance/scripts/verify_submission.sh
 ```
 
 ## What this tool cannot cover

@@ -99,6 +99,67 @@ class ApiRouter:
         finally:
             conn.close()
 
+    def _minors_summary(self) -> Dict[str, Any]:
+        """Count and status-check users under 18 without exposing personal values."""
+        sim_now = self.store.sim_now()
+        conn = sqlite3.connect(self.runtime_root / "shop.db", timeout=10.0)
+        conn.row_factory = sqlite3.Row
+        try:
+            users = conn.execute("SELECT id, email, phone, dob FROM users WHERE dob IS NOT NULL ORDER BY id ASC").fetchall()
+            mkt = conn.execute("SELECT email, phone FROM marketing_list").fetchall()
+        finally:
+            conn.close()
+
+        mkt_emails = {identity.normalise_email(r["email"]) for r in mkt if r["email"]}
+        mkt_phones = {identity.normalise_phone(r["phone"]) for r in mkt if r["phone"]}
+        minors = []
+        for u in users:
+            age = policy_mod.age_on(u["dob"], sim_now.date())
+            if age is None or age >= policy_mod.ADULT_AGE:
+                continue
+            in_mkt = (
+                identity.normalise_email(u["email"]) in mkt_emails
+                or identity.normalise_phone(u["phone"]) in mkt_phones
+            )
+            state, gv, _ = self.store.get_consent(u["id"], "marketing_sms")
+            dec = policy_mod.decide({"dob": u["dob"], "guardian_verified": gv}, "marketing_sms", state, sim_now)
+            minors.append({
+                "user_id": u["id"],
+                "in_marketing_list": in_mkt,
+                "consent_state": state,
+                "guardian_verified": gv,
+                "marketing_allowed": dec["allow"],
+                "block_reason": None if dec["allow"] else dec["reason"],
+            })
+        return {
+            "total_minors": len(minors),
+            "in_marketing_list": sum(1 for m in minors if m["in_marketing_list"]),
+            "unverified_in_marketing_list": sum(1 for m in minors if m["in_marketing_list"] and not m["guardian_verified"]),
+            "minors": minors,
+            "guidance": GUIDANCE_NOTICE,
+        }
+
+    def _at_rest_export_scan(self) -> Dict[str, Any]:
+        """Count rows still holding shipping PII in the static orders export JSON."""
+        rel = "data/exports/orders_export_2026-11.json"
+        path = self.runtime_root / rel
+        if not path.is_file():
+            return {"location": rel, "exists": False, "guidance": GUIDANCE_NOTICE}
+        rows = json.loads(path.read_text(encoding="utf-8"))
+        with_pii = sum(
+            1 for r in rows
+            if identity.has_value(r.get("ship_address")) or identity.has_value(r.get("ship_phone"))
+        )
+        return {
+            "location": rel,
+            "exists": True,
+            "total_rows": len(rows),
+            "rows_with_pii": with_pii,
+            "rows_without_pii": len(rows) - with_pii,
+            "pii_fields": ["ship_address", "ship_phone"],
+            "guidance": GUIDANCE_NOTICE,
+        }
+
     def _serve_file(self, handler, base_dir: Path, rel_name: str, content_type: str) -> None:
         base_resolved = base_dir.resolve()
         target = (base_resolved / rel_name).resolve()
@@ -214,6 +275,26 @@ class ApiRouter:
             self._send_json(handler, 200, {"requests": self.store.list_erasure_requests()})
             return
 
+        if len(sub) == 3 and sub[0] == "certificates" and sub[2] == "verify":
+            cert_id = sub[1]
+            cert = self.store.get_certificate(cert_id)
+            if not cert:
+                self._send_json(handler, 404, {"error": "certificate not found"})
+                return
+            valid = certificate.verify(cert["body"], cert["signature_b64"], self.store.public_key)
+            ledger_check = self.store.verify_ledger()
+            head_hash = cert["body"].get("ledger_head_hash", "")
+            self._send_json(handler, 200, {
+                "cert_id": cert_id,
+                "valid": valid,
+                "fingerprint": self.store.key_fingerprint,
+                "ledger_head_hash": head_hash,
+                "ledger_anchored": self.store.hash_in_ledger(head_hash),
+                "ledger_ok": bool(ledger_check.get("ok")),
+                "guidance": GUIDANCE_NOTICE,
+            })
+            return
+
         if len(sub) == 2 and sub[0] == "certificates":
             raw_id = sub[1]
             want_html = raw_id.endswith(".html")
@@ -227,6 +308,14 @@ class ApiRouter:
                 self._send_bytes(handler, 200, html.encode("utf-8"), "text/html; charset=utf-8")
             else:
                 self._send_json(handler, 200, cert)
+            return
+
+        if sub == ["minors"]:
+            self._send_json(handler, 200, self._minors_summary())
+            return
+
+        if sub == ["at-rest-scan"]:
+            self._send_json(handler, 200, self._at_rest_export_scan())
             return
 
         if sub == ["pubkey"]:

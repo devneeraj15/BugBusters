@@ -283,6 +283,14 @@ class Store:
         finally:
             conn.close()
 
+    def hash_in_ledger(self, digest: str) -> bool:
+        conn = self._connect()
+        try:
+            row = conn.execute("SELECT 1 FROM ledger WHERE hash=? LIMIT 1", (digest,)).fetchone()
+            return row is not None
+        finally:
+            conn.close()
+
     def get_ledger(self, subject_uid: Optional[str] = None, limit: Optional[int] = None) -> List[Dict[str, Any]]:
         conn = self._connect()
         try:

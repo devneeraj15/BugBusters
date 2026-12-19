@@ -34,39 +34,40 @@ alerts and a regulator report draft, and one dashboard at `/gov/`. Judge user: `
 7. **Never run `seed.py`** and never touch the committed seed files at runtime: the server runs
    from `runtime/seed_app` (a copy made by `scripts/reset_demo.sh`).
 
-## Ownership: one PR, no shared files
+## Ownership & branch access
 
-Both workers commit to the same branch `feat/phase2-consentmesh`. To avoid conflicts each file has
-exactly one owner (table in [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md)):
+Both workers (`P1` and `P2`, plus `P3` for Phase 3/4 integration & polish) work on `main` (or feature PRs). To avoid conflicts when working in parallel, use [docs/WORK_SPLIT.md](docs/WORK_SPLIT.md):
 
 - **P1 owns:** `governance/run_governed.py`, `governance/gov/{contracts,store,hooks,api,orchestrator,scheduler}.py`,
   `governance/tests/e2e/`, `governance/scripts/`, `.gitignore`.
 - **P2 owns:** `governance/gov/{identity,ledger,policy,lineage,erasure,breach_rules,notices,certificate}.py`,
   `governance/config/`, `governance/templates/`, `governance/dashboard/`, `governance/fixtures/`,
-  `governance/tests/unit/`, `docs/{LIMITATIONS,DESIGN,CONTRACT_CHANGES}.md`.
-- **Shared plan files** (`README.md`, `docs/PLAN.md`, `docs/WORK_SPLIT.md`): edit only your own section
+  `governance/tests/unit/`, `docs/{LIMITATIONS,DESIGN,CONTRACT_CHANGES,RCA,MODULES}.md`.
+- **P3 (Phase 3/4 integration & polish):** may update any governance, dashboard, test, script, or doc file (`WORKER=p3`), while keeping `ps6_seed_app/` strictly read-only.
+- **Shared plan files** (`README.md`, `docs/PLAN.md`, `docs/WORK_SPLIT.md`, `docs/CONTRACT_CHANGES.md`): edit only your own section
   or table rows.
 
-Never edit a file you do not own. If you need a change in someone else's file, add a request to
-`docs/CONTRACT_CHANGES.md` (open requests) or ask the human.
+Never edit `ps6_seed_app/`. When working in `P1` or `P2` mode, never edit a file you do not own without logging it in `docs/CONTRACT_CHANGES.md` or asking the human.
 
 ## Git workflow
 
 ```
-git pull --rebase origin feat/phase2-consentmesh     # before every push
-git add <only the paths you own>
-git commit -m "p1: <what>"      # or "p2: <what>"
-git push origin feat/phase2-consentmesh
+git pull --rebase origin main                       # before every push
+git add <paths you own>
+WORKER=p1 bash governance/scripts/check_ownership.sh  # or WORKER=p2 / WORKER=p3
+git commit -m "p1: <what>"      # or "p2: <what>" / "p3: <what>"
+git push origin main
 ```
 
-Prefix every commit message with `p1:` or `p2:`. Small commits, push at each green test run.
+Prefix every commit message with `p1:`, `p2:`, or `p3:`. Small commits, push at each green test run.
 
 ## Commands
 
 ```
-python -m unittest discover governance/tests/unit      # P2 unit tests (37 at last count)
-python -m unittest discover governance/tests/e2e       # P1 live tests (once written)
-python governance/fixtures/make_fixtures.py            # regenerate sample API JSON
+python3 -m unittest discover governance/tests/unit     # P2 unit tests (37)
+python3 -m unittest discover governance/tests/e2e      # P1 E2E & component tests
+python3 governance/fixtures/make_fixtures.py           # regenerate sample API JSON
+bash governance/scripts/verify_submission.sh           # full Phase 4 checklist + git bundle check
 ```
 
 Needs Python 3 and `cryptography` only. No internet, no database server.
