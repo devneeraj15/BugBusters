@@ -8,7 +8,8 @@ const FIXTURE_FILES = [
   [/^\/gov\/api\/datamap$/, "datamap"], [/^\/gov\/api\/consent\//, "consent_user_402"],
   [/^\/gov\/api\/ledger\/verify/, "ledger_verify"], [/^\/gov\/api\/ledger/, "ledger"],
   [/^\/gov\/api\/lineage\//, "lineage_user_402"], [/^\/gov\/api\/erasure$/, "erasure"],
-  [/^\/gov\/api\/certificates\//, "certificate"], [/^\/gov\/api\/incidents\/[^/]+\/alerts/, "alerts_user_402"],
+  [/^\/gov\/api\/certificates\/[^/]+\/verify$/, "cert_verify"], [/^\/gov\/api\/minors$/, "minors"],
+  [/^\/gov\/api\/at-rest-scan$/, "at_rest_scan"], [/^\/gov\/api\/certificates\//, "certificate"], [/^\/gov\/api\/incidents\/[^/]+\/alerts/, "alerts_user_402"],
   [/^\/gov\/api\/incidents\/[^/]+\/regulator-draft/, "regulator_draft"], [/^\/gov\/api\/incidents/, "incidents"],
   [/^\/gov\/api\/outbox/, "outbox"],
 ];
@@ -57,6 +58,15 @@ const tabs = {
     const l = await api("/gov/api/ledger?subject=" + USER + "&limit=50");
     view.append(el("h3", {}, "Consent log"), el("p", {}, "Chain check: ", el("span", { class: v.ok ? "ok" : "bad" }, v.ok ? "intact (" + v.length + " events)" : "broken at event " + v.broken_at)),
       table(["#", "Time", "Event", "Purpose", "Hash"], l.events.map(e => [e.seq, e.ts, e.type, e.purpose || "-", e.hash.slice(0, 12) + "..."])));
+    const m = await api("/gov/api/minors");
+    const shown = m.minors.filter(x => x.in_marketing_list).slice(0, 10);
+    view.append(el("h3", {}, "Children's data (under 18)"),
+      el("p", {}, String(m.total_minors), " users are under 18. ", String(m.in_marketing_list), " of them are on the marketing list, and ",
+        el("strong", { class: m.unverified_in_marketing_list ? "bad" : "ok" }, String(m.unverified_in_marketing_list)),
+        " of those have no verified guardian. Marketing to them stays blocked until a guardian is verified."),
+      shown.length ? table(["User", "Marketing consent", "Guardian verified", "Marketing allowed", "Reason"],
+        shown.map(x => [x.user_id, x.consent_state, x.guardian_verified ? "yes" : "no", x.marketing_allowed ? "yes" : "no", x.block_reason || "-"])) : "",
+      m.in_marketing_list > shown.length ? el("p", { class: "muted" }, "Showing " + shown.length + " of " + m.in_marketing_list + ".") : "");
   },
   async erasure(view) {
     const [lin, er] = await Promise.all([api("/gov/api/lineage/" + USER), api("/gov/api/erasure")]);
@@ -64,8 +74,24 @@ const tabs = {
       table(["Layer", "Location", "Records found", "On erasure"], lin.summary.map(r => [r.layer, r.location, r.found === 0 ? "searched, none found" : r.found, ACTION_LABELS[r.action] || r.action])),
       el("button", { class: "act", onclick: async () => { if (confirm("Erase all personal data for " + USER + "?")) { try { await post("/gov/api/erasure/" + USER, { trigger: "on_demand", dry_run: false, verified_by: "demo_pin" }); } catch (e) { alert("Erasure did not complete: " + e.message); } render("erasure"); } } }, "Erase my data"),
       el("h3", {}, "Erasure history"),
-      table(["Request", "Trigger", "Status", "Completed", "Certificate"], er.requests.map(r => [r.request_id, r.trigger, r.status, r.completed_at || "-",
-        r.cert_id ? el("a", { href: FIXTURES ? "#" : "/gov/api/certificates/" + r.cert_id + ".html", target: "_blank" }, r.cert_id) : "-"])));
+      table(["Request", "Trigger", "Status", "Completed", "Certificate", "Check"], er.requests.map(r => {
+        const result = el("span", { class: "muted", "aria-live": "polite" });
+        return [r.request_id, r.trigger, r.status, r.completed_at || "-",
+          r.cert_id ? el("a", { href: FIXTURES ? "#" : "/gov/api/certificates/" + r.cert_id + ".html", target: "_blank" }, r.cert_id) : "-",
+          r.cert_id ? el("span", {}, el("button", { class: "act alt", onclick: async () => {
+            try {
+              const v = await api("/gov/api/certificates/" + r.cert_id + "/verify");
+              const good = v.valid && v.ledger_ok && v.ledger_anchored;
+              result.className = good ? "ok" : "bad";
+              result.textContent = " " + (good ? "Signature valid, ledger intact, certificate tied to the log" : "Check failed: signature " + (v.valid ? "ok" : "BAD") + ", ledger " + (v.ledger_ok ? "ok" : "BROKEN") + ", anchored " + (v.ledger_anchored ? "yes" : "NO"));
+            } catch (e) { result.className = "bad"; result.textContent = " " + e.message; }
+          } }, "Verify"), result) : "-"];
+      })));
+    const ar = await api("/gov/api/at-rest-scan");
+    view.append(el("h3", {}, "Exported file check"),
+      ar.exists
+        ? el("p", {}, ar.location + ": " + ar.total_rows + " rows. ", el("strong", {}, ar.rows_without_pii + " rows are blanked"), " (people who were erased). The other " + ar.rows_with_pii + " rows belong to customers who have not asked for erasure, so they are kept. Fields checked: " + ar.pii_fields.join(", ") + ".")
+        : el("p", { class: "muted" }, "The export file was not found."));
     if (lin.possible_matches.length) view.append(el("p", { class: "muted" }, lin.possible_matches.length + " possible name-only matches are listed for human review and are never erased automatically."));
   },
   async incidents(view) {
