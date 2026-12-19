@@ -13,7 +13,7 @@
   nav button { border:1px solid var(--line); border-bottom:none; background:#f6f8fa; padding:.5em 1em; cursor:pointer; border-radius:6px 6px 0 0; font:inherit; }
   nav button[aria-selected=true] { background:#fff; font-weight:600; }
   main { padding:1em; max-width:1000px; }
-  table { border-collapse:collapse; width:100%; margin:.5em 0 1em; font-size:.92em; }
+  table { border-collapse:collapse; width:100%; margin:.5em 0 1em; font-size:.92em; display:block; overflow-x:auto; max-width:100%; }
   th, td { border:1px solid var(--line); padding:.35em .6em; text-align:left; vertical-align:top; }
   th { background:#f6f8fa; }
   button.act { padding:.45em .9em; font:inherit; cursor:pointer; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; }
@@ -28,11 +28,11 @@
 <header><strong>ConsentMesh</strong> <span class="muted">data-principal portal and staff dashboard</span></header>
 <div class="banner" id="banner" role="note"></div>
 <nav role="tablist" aria-label="Dashboard sections">
-  <button role="tab" data-tab="consent" aria-selected="true">Consent</button>
-  <button role="tab" data-tab="erasure" aria-selected="false">Erasure history</button>
-  <button role="tab" data-tab="incidents" aria-selected="false">Incidents</button>
+  <button role="tab" id="tab-consent" aria-controls="view" data-tab="consent" aria-selected="true">Consent</button>
+  <button role="tab" id="tab-erasure" aria-controls="view" data-tab="erasure" aria-selected="false">Erasure history</button>
+  <button role="tab" id="tab-incidents" aria-controls="view" data-tab="incidents" aria-selected="false">Incidents</button>
 </nav>
-<main id="view" aria-live="polite"></main>
+<main id="view" role="tabpanel" aria-live="polite"></main>
 <script src="app.js"></script>
 </body>
 </html>

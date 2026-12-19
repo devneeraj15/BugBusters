@@ -21,8 +21,9 @@ async function api(path, opts) {
     return (await fetch("../fixtures/" + hit[1] + ".json")).json();
   }
   const r = await fetch(path, opts);
-  if (!r.ok) throw new Error(path + " returned " + r.status);
-  return r.json();
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((data.error || ("returned " + r.status)) + (data.detail ? ": " + data.detail : ""));
+  return data;
 }
 const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -32,7 +33,10 @@ function el(tag, attrs, ...kids) {
   for (const c of kids.flat()) n.append(c instanceof Node ? c : document.createTextNode(c ?? ""));
   return n;
 }
-const table = (head, rows) => el("table", {}, el("tr", {}, head.map(h => el("th", {}, h))), rows.map(r => el("tr", {}, r.map(c => el("td", {}, c)))));
+// Show people-friendly text: ISO timestamps read as "2026-11-20 18:00:00".
+const nice = c => (typeof c === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(c)) ? c.replace("T", " ") : c;
+const table = (head, rows) => el("table", {}, el("tr", {}, head.map(h => el("th", {}, h))), rows.map(r => el("tr", {}, r.map(c => el("td", {}, nice(c))))));
+const ACTION_LABELS = { null_fields: "blank the personal fields", redact_text: "redact in the text", delete_key: "remove the entry", anonymise: "anonymise", delete_row: "delete the row", retain: "keep (not personal enough to erase)" };
 const LIMITS = ["Copies held by third parties, for example the SMS provider.", "Exports, screenshots or files copied outside the app.",
   "Backup media other than the backup file in data/backups.", "Direct edits on the host by someone with file access.",
   "The actor is taken from a request header and the data-principal check is a demo PIN, not real sign-in.",
@@ -57,8 +61,8 @@ const tabs = {
   async erasure(view) {
     const [lin, er] = await Promise.all([api("/gov/api/lineage/" + USER), api("/gov/api/erasure")]);
     view.append(el("h2", {}, "Where this person's data lives"),
-      table(["Layer", "Location", "Records found", "On erasure"], lin.summary.map(r => [r.layer, r.location, r.found === 0 ? "searched, none found" : r.found, r.action])),
-      el("button", { class: "act", onclick: async () => { if (confirm("Erase all personal data for " + USER + "?")) { await post("/gov/api/erasure/" + USER, { trigger: "on_demand", dry_run: false, verified_by: "demo_pin" }); render("erasure"); } } }, "Erase my data"),
+      table(["Layer", "Location", "Records found", "On erasure"], lin.summary.map(r => [r.layer, r.location, r.found === 0 ? "searched, none found" : r.found, ACTION_LABELS[r.action] || r.action])),
+      el("button", { class: "act", onclick: async () => { if (confirm("Erase all personal data for " + USER + "?")) { try { await post("/gov/api/erasure/" + USER, { trigger: "on_demand", dry_run: false, verified_by: "demo_pin" }); } catch (e) { alert("Erasure did not complete: " + e.message); } render("erasure"); } } }, "Erase my data"),
       el("h3", {}, "Erasure history"),
       table(["Request", "Trigger", "Status", "Completed", "Certificate"], er.requests.map(r => [r.request_id, r.trigger, r.status, r.completed_at || "-",
         r.cert_id ? el("a", { href: FIXTURES ? "#" : "/gov/api/certificates/" + r.cert_id + ".html", target: "_blank" }, r.cert_id) : "-"])));

@@ -101,7 +101,13 @@ def make_governed_handler(
         store.record_access_event(ev)
 
         res = breach_rules.evaluate(ev, breach_base, window, breach_cfg)
-        if res["is_incident"]:
+        # No rows means nobody was exposed, so there is nothing to report. One incident
+        # per actor and table per velocity window: repeats are already covered by it.
+        already = (
+            store.open_incident_since(ev["actor"], table, since_dt.isoformat())
+            if res["is_incident"] and user_ids else None
+        )
+        if res["is_incident"] and user_ids and not already:
             inc = breach_rules.build_incident(
                 ev, rows, table, res, sim_ts, int(breach_cfg["report_due_hours"])
             )
@@ -114,8 +120,13 @@ def make_governed_handler(
                 )
                 alert_rows.append((store.subject_ref(uid), "en", body, sim_ts))
             inc = store.persist_incident(inc, alert_rows, inc["board_report_due"])
-            if os.environ.get("ENFORCE_EXPORT_BLOCK") == "1" and req["endpoint"].startswith("/api/admin/export"):
-                raise _BlockedExportError(inc)
+            already = inc["id"]
+        if (
+            already
+            and os.environ.get("ENFORCE_EXPORT_BLOCK") == "1"
+            and req["endpoint"].startswith("/api/admin/export")
+        ):
+            raise _BlockedExportError({"id": already})
         return rows
 
     def wrapped_log(f: str, line: str) -> None:
@@ -202,7 +213,8 @@ def make_governed_handler(
                         actor=self._actor(),
                         subject_uid=uid,
                         purpose="marketing_sms",
-                        details={"reason": decision["reason"], "endpoint": clean_path},
+                        # No user id here: the subject is already recorded as subject_ref.
+                        details={"reason": decision["reason"], "endpoint": "/api/marketing/send/{user}"},
                     )
                     self.out(403, {
                         "blocked": True,

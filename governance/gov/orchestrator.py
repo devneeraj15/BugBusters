@@ -48,8 +48,12 @@ def _check_integrity(conn: sqlite3.Connection, before_totals) -> Dict[str, Any]:
     return {"orphans": 0, "sums_unchanged": True}
 
 
+class AlreadyErasedError(RuntimeError):
+    """The person already has a completed erasure; a second run would only add noise."""
+
+
 class Orchestrator:
-    """Coordinates cross-storage erasure with full snapshot-and-rollback guarantees."""
+    """Coordinates cross-storage erasure; snapshots are taken first and restored if anything fails."""
 
     def __init__(self, store: Store, runtime_root: Path, datamap: Dict[str, Any]):
         self.store = store
@@ -92,6 +96,8 @@ class Orchestrator:
         """Execute end-to-end erasure for user_id. Rolls back DB and files on any error."""
         with self.store.write_lock:
             user_row = self._load_user(user_id)
+            if self.store.completed_erasure(user_id):
+                raise AlreadyErasedError(user_id)
             ids = safe_identifier_set(user_row)
             sub_ref = self.store.subject_ref(user_id)
             request_id = "req_" + uuid.uuid4().hex[:10]
@@ -104,6 +110,7 @@ class Orchestrator:
             snapshots: List[Tuple[Path, Path]] = []
             tmp_files: List[Tuple[Path, Path]] = []
             db_conn: Optional[sqlite3.Connection] = None
+            keep_snapshots = False
 
             try:
                 scan_before = lineage.scan(self.runtime_root, ids, self.datamap)
@@ -219,16 +226,34 @@ class Orchestrator:
                     except Exception:
                         pass
                     db_conn.close()
+                # Rollback must never stop half way: each step is tried on its own, the
+                # failure is always recorded, and no copy of the data is left behind.
+                problems: List[str] = []
                 for tmp, _ in tmp_files:
-                    if tmp.exists():
+                    try:
                         tmp.unlink(missing_ok=True)
+                    except OSError as e:
+                        problems.append(f"remove {tmp.name}: {e}")
                 for snap, orig in snapshots:
-                    if snap.exists():
-                        restore_tmp = orig.parent / (orig.name + ".restore.tmp")
-                        shutil.copy2(snap, restore_tmp)
-                        os.replace(restore_tmp, orig)
+                    restore_tmp = orig.parent / (orig.name + ".restore.tmp")
+                    try:
+                        if snap.exists():
+                            shutil.copy2(snap, restore_tmp)
+                            os.replace(restore_tmp, orig)
+                    except OSError as e:
+                        problems.append(f"restore {orig.name}: {e}")
+                    finally:
+                        try:
+                            restore_tmp.unlink(missing_ok=True)
+                        except OSError:
+                            pass
                 failed_at = self.store.sim_now().isoformat(timespec="seconds")
-                self.store.fail_erasure_request(request_id, sub_ref, failed_at, actor, str(exc))
+                message = str(exc)
+                if problems:
+                    keep_snapshots = True  # the only good copy of the data: keep it for a manual restore
+                    message += " | ROLLBACK INCOMPLETE, check manually: " + "; ".join(problems)
+                self.store.fail_erasure_request(request_id, sub_ref, failed_at, actor, message)
                 raise
             finally:
-                shutil.rmtree(snap_dir, ignore_errors=True)
+                if not keep_snapshots:
+                    shutil.rmtree(snap_dir, ignore_errors=True)

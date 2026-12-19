@@ -119,7 +119,9 @@ class Scheduler:
             item = {**r, "subject_ref": self.store.subject_ref(r["user_id"])}
             if sim_now >= _parse_iso(r["notice_at"]) and not r["notice_sent_at"]:
                 due_notices.append(item)
-            if sim_now >= _parse_iso(r["erase_at"]):
+            if sim_now >= _parse_iso(r["erase_at"]) and r["notice_sent_at"] and (
+                sim_now >= _parse_iso(r["notice_sent_at"]) + timedelta(hours=self.notice_hours)
+            ):
                 due_erasures.append(item)
         return {
             "sim_now": sim_now.isoformat(),
@@ -138,6 +140,7 @@ class Scheduler:
 
         notices_sent: List[Dict[str, Any]] = []
         erased: List[Dict[str, Any]] = []
+        failed: List[Dict[str, Any]] = []
 
         for r in rows:
             uid = r["user_id"]
@@ -149,23 +152,36 @@ class Scheduler:
             notice_dt = _parse_iso(r["notice_at"])
             erase_dt = _parse_iso(r["erase_at"])
 
-            if sim_now >= notice_dt and not r["notice_sent_at"]:
+            notice_sent_at = r["notice_sent_at"]
+            # If the notice goes out late, the promised erase date moves out with it so
+            # the person always gets the full notice period.
+            earliest_erase = max(erase_dt, sim_now + timedelta(hours=self.notice_hours))
+
+            if sim_now >= notice_dt and not notice_sent_at:
                 user = users_by_id.get(uid, {})
                 raw_name = (user.get("name") or "").strip()
                 first_name = raw_name.split()[0] if raw_name and identity.has_value(raw_name) else ""
                 body = notices.render_retention_notice(
                     {"first_name": first_name},
                     r["last_activity"][:10],
-                    r["erase_at"][:10],
+                    earliest_erase.isoformat()[:10],
                     self.notice_hours,
                     "en",
                     self.privacy_contact,
                 )
-                self.store.mark_retention_notice_sent(uid, sub_ref, body, sim_iso, r["erase_at"])
-                notices_sent.append({"user_id": uid, "subject_ref": sub_ref, "erase_at": r["erase_at"]})
+                self.store.mark_retention_notice_sent(uid, sub_ref, body, sim_iso, earliest_erase.isoformat())
+                notices_sent.append({"user_id": uid, "subject_ref": sub_ref, "erase_at": earliest_erase.isoformat()})
+                notice_sent_at = sim_iso
 
-            if sim_now >= erase_dt:
-                res = self.orchestrator.erase(uid, trigger="retention_expiry", actor="scheduler")
+            notice_served = bool(notice_sent_at) and (
+                sim_now >= _parse_iso(notice_sent_at) + timedelta(hours=self.notice_hours)
+            )
+            if sim_now >= erase_dt and notice_served:
+                try:
+                    res = self.orchestrator.erase(uid, trigger="retention_expiry", actor="scheduler")
+                except Exception as exc:  # rolled back and logged; carry on with the others
+                    failed.append({"user_id": uid, "error": str(exc)[:200]})
+                    continue
                 erased.append({
                     "user_id": uid,
                     "subject_ref": sub_ref,
@@ -179,6 +195,7 @@ class Scheduler:
             "erased": len(erased),
             "notice_items": notices_sent,
             "erased_items": erased,
+            "failed": failed,
             "guidance": GUIDANCE_NOTICE,
         }
 

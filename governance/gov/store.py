@@ -495,6 +495,9 @@ class Store:
                     conn.execute(
                         "UPDATE retention_schedule SET status='erased' WHERE user_id=?", (user_id,)
                     )
+                # Drafted alerts and notices begin "Hello <first name>", so they are
+                # personal data too. They go with the person; the ledger keeps the facts.
+                conn.execute("DELETE FROM outbox WHERE subject_ref=?", (subject_ref,))
                 self._append_ledger_tx(
                     conn, "certificate.issued", actor, subject_ref_raw=subject_ref,
                     details={"cert_id": cert_id, "request_id": request_id, "fingerprint": self.key_fingerprint},
@@ -576,6 +579,18 @@ class Store:
                 }
                 for r in rows
             ]
+        finally:
+            conn.close()
+
+    def completed_erasure(self, user_id: str) -> Optional[Dict[str, Any]]:
+        """The tombstone of an already completed erasure for this person, or None."""
+        ref = self.subject_ref(user_id)
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT cert_id, erased_at FROM erasure_tombstones WHERE subject_ref=? LIMIT 1", (ref,)
+            ).fetchone()
+            return dict(row) if row else None
         finally:
             conn.close()
 
@@ -666,7 +681,8 @@ class Store:
                 )
                 self._append_ledger_tx(
                     conn, "incident.alerts_drafted", "system",
-                    details={"incident_id": inc["id"], "count": len(alert_rows), "langs": ["en", "hi", "kn"]},
+                    details={"incident_id": inc["id"], "count": len(alert_rows), "stored_langs": ["en"],
+                             "render_on_request_langs": ["hi", "kn"]},
                 )
                 self._append_ledger_tx(
                     conn, "incident.regulator_draft", "system",
@@ -679,6 +695,20 @@ class Store:
                 raise
             finally:
                 conn.close()
+
+    def open_incident_since(self, actor: str, table: str, since_iso: str) -> Optional[str]:
+        """Id of an incident already raised for this actor and table since the given time."""
+        conn = self._connect()
+        try:
+            for r in conn.execute(
+                "SELECT id, body_json FROM incidents WHERE detected_at >= ? ORDER BY rowid DESC", (since_iso,)
+            ).fetchall():
+                body = json.loads(r["body_json"])
+                if body.get("actor") == actor and body.get("table") == table:
+                    return r["id"]
+            return None
+        finally:
+            conn.close()
 
     def list_incidents(self) -> List[Dict[str, Any]]:
         conn = self._connect()
