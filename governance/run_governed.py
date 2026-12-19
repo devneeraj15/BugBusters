@@ -1,6 +1,7 @@
 """ConsentMesh governed entrypoint (plugs into unmodified seed_app/app.py on port 8000). Owner: P1."""
 import argparse
 import importlib.util
+import os
 import shutil
 import sys
 from http.server import ThreadingHTTPServer
@@ -20,7 +21,9 @@ from gov.store import Store, load_datamap, load_policy  # noqa: E402
 
 
 class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
-    allow_reuse_address = True
+    # On Windows SO_REUSEADDR lets a second server bind a port that is already in use,
+    # so requests could reach a stale instance. Only enable it where it is safe.
+    allow_reuse_address = os.name != "nt"
     daemon_threads = True
 
 
@@ -45,7 +48,7 @@ def ensure_runtime_copy(runtime_root: Path) -> Path:
 
 
 def create_server(
-    host: str = "0.0.0.0",
+    host: str = "127.0.0.1",
     port: int = 8000,
     runtime_root: Optional[Path] = None,
     gov_db: Optional[Path] = None,
@@ -84,7 +87,7 @@ def create_server(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run ConsentMesh governed server")
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 only on a trusted network: the API has demo-grade authentication")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--runtime-root", default=None)
     parser.add_argument("--gov-db", default=None)

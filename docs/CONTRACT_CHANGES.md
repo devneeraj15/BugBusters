@@ -23,6 +23,20 @@ a numbered entry here; P1 applies it to `contracts.py` at the next checkpoint. N
 - `certificate.build(result, datamap, ids)` takes a result dict (see its docstring) and refuses to
   build if the body would contain the person's identifiers.
 
+## API changes from the QA round (see RCA.md)
+
+- `POST /gov/api/clock` and `POST /gov/api/retention/run` now need `"verified_by": "demo_pin"`.
+- `POST /gov/api/retention/run` needs `user_id`, or `"all": true`; otherwise `400 scope_required` with the number of notices and erasures due.
+- `POST /gov/api/consent/<uid>`: `actor` and `guardian_verified` in the body are ignored. A minor's guardian is recorded only when `"guardian_pin": "demo_guardian_pin"` is sent.
+- `POST /gov/api/erasure/<uid>`: `actor` in the body is ignored; `trigger` must be `on_demand` (`400` otherwise); a person already erased gets `409 already_erased` with the existing `cert_id`; a failed run returns `500 {"error": "erasure_failed", "rolled_back": true}`.
+- Query `limit` must be 1 to 10000 (`400` otherwise); request bodies are capped at 64 KB (`400`).
+- Responses for consent, ledger, lineage, incidents and the alerts summary now carry `guidance`.
+- `GET .../alerts?user=` returns `en`, `hi` and `kn` together, plus `lang` and `text` for the requested one.
+- Regulator draft has `report_window_hours` and `countdown`; its "measures taken" text no longer claims alerts in three languages are stored or that the actor is flagged.
+- Ledger `incident.alerts_drafted` details: `stored_langs` and `render_on_request_langs` replace `langs`.
+- Retention: erasure waits until a notice was sent at least 48 hours earlier; a notice sent late moves the promised erase date out. `due_erasures` in the queue follows the same rule. `retention/run` also returns `failed`.
+- `ledger.verify` also compares the `ts`, `sim_ts`, `type`, `subject_ref` and `actor` columns with the hashed payload.
+
 ## Open requests
 
 None.

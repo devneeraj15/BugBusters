@@ -332,7 +332,7 @@ class TestBreachDetectionAndRetentionE2E(GovernedServerTestBase):
         self.assertEqual(incs0["incidents"], [])
 
         # Set simulated clock to Friday 18:00 and export users as staff_9
-        self.post_json("/gov/api/clock", {"set": "2026-11-20T18:00:00"})
+        self.post_json("/gov/api/clock", {"verified_by": "demo_pin", "set": "2026-11-20T18:00:00"})
         ecode, exported = self.get_json("/api/admin/export?table=users", headers={"X-Actor": "staff_9"})
         self.assertEqual(ecode, 200)
         self.assertEqual(len(exported), 500)
@@ -381,7 +381,7 @@ class TestBreachDetectionAndRetentionE2E(GovernedServerTestBase):
 
     def test_velocity_rule_triggers_across_single_user_reads(self):
         # Known actor staff_2 scraping >30 distinct users off-hours combines R-VELOCITY (40) + R-OFFHOURS (20) = 60 >= 50
-        self.post_json("/gov/api/clock", {"set": "2026-11-20T18:30:00"})
+        self.post_json("/gov/api/clock", {"verified_by": "demo_pin", "set": "2026-11-20T18:30:00"})
         for i in range(1, 32):
             code, _ = self.get_json(f"/api/users/user_{i:03d}", headers={"X-Actor": "staff_2"})
             self.assertEqual(code, 200)
@@ -392,7 +392,7 @@ class TestBreachDetectionAndRetentionE2E(GovernedServerTestBase):
 
     def test_simulated_clock_and_retention_notice_then_erasure(self):
         # Advance to T-48h for user_402 (2027-11-04)
-        cc, clk = self.post_json("/gov/api/clock", {"set": "2027-11-04T09:00:00"})
+        cc, clk = self.post_json("/gov/api/clock", {"verified_by": "demo_pin", "set": "2027-11-04T09:00:00"})
         self.assertEqual(cc, 200)
         self.assertTrue(clk["sim_now"].startswith("2027-11-04"))
 
@@ -401,7 +401,7 @@ class TestBreachDetectionAndRetentionE2E(GovernedServerTestBase):
         self.assertTrue(any(item["user_id"] == "user_402" for item in q["due_notices"]))
         self.assertFalse(any(item["user_id"] == "user_402" for item in q["due_erasures"]))
 
-        rc1, r1 = self.post_json("/gov/api/retention/run", {"user_id": "user_402"})
+        rc1, r1 = self.post_json("/gov/api/retention/run", {"verified_by": "demo_pin", "user_id": "user_402"})
         self.assertEqual(rc1, 200)
         self.assertEqual(r1["notices_sent"], 1)
         self.assertEqual(r1["erased"], 0)
@@ -412,8 +412,8 @@ class TestBreachDetectionAndRetentionE2E(GovernedServerTestBase):
         self.assertIn("48 hours", outbox[0]["body"])
 
         # Advance 2 days to 2027-11-06 -> retention_expiry erasure
-        self.post_json("/gov/api/clock", {"advance_days": 2})
-        rc2, r2 = self.post_json("/gov/api/retention/run", {"user_id": "user_402"})
+        self.post_json("/gov/api/clock", {"verified_by": "demo_pin", "advance_days": 2})
+        rc2, r2 = self.post_json("/gov/api/retention/run", {"verified_by": "demo_pin", "user_id": "user_402"})
         self.assertEqual(rc2, 200)
         self.assertEqual(r2["erased"], 1)
 

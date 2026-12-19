@@ -20,10 +20,22 @@ This list is also shown in the dashboard and printed (as `not_covered`) in every
 
 | Stand-in | What a real system would do |
 |---|---|
-| Demo PIN for the data-principal check (`verified_by: "demo_pin"`) | Real sign-in or OTP |
-| Actor taken from the `X-Actor` request header | Real staff identity |
+| Demo PIN for the data-principal check (`verified_by: "demo_pin"`). It is a constant: **anyone who can reach the server can send it**, for consent, erasure, the clock and retention runs | Real sign-in or OTP, and per-request tokens |
+| Separate demo guardian PIN (`guardian_pin`) for a minor's guardian check. The person using the page cannot declare a guardian in the request body, but the PIN is also a constant | A real guardian verification flow |
+| Consent and erasure events are always recorded with the actor `data_principal`. For staff reads, the actor comes from the `X-Actor` request header, which any caller can set | Real staff identity |
+| Server binds to `127.0.0.1` by default. Use `--host 0.0.0.0` only on a trusted network | Authentication, TLS, network controls |
 | Simulated clock for retention | Real time and a background job |
 | Privacy contact is a demo address | A monitored mailbox |
+
+## Known gaps we chose to disclose rather than hide
+
+- The seed app writes the name and phone of the person on every marketing send into `app.log`. We redact new lines only for people who are already erased, because the lineage demo counts those lines. We did not edit the seed.
+- The seed writes `admin=staff_1` for user reads and `admin=staff_9` for every export in `access.log`, whatever `X-Actor` says. The breach baseline reads that file at start, so after a restart the actor `staff_9` may look "known" and R-NEWACTOR stops firing for it.
+- Any later read of an erased person's ID re-adds one `access.log` line (user ID and staff ID only), so "one retained line" holds until someone reads that ID again.
+- If an erasure fails and the rollback itself fails (for example a locked or read-only file), the request is marked `rolled_back` with an `ROLLBACK INCOMPLETE` note in the ledger, and the snapshot folder under `runtime/snapshots/` is **kept** so a person can restore by hand. That folder contains personal data until they do.
+- Someone with host access can rewrite the whole ledger from row 1 and recompute every hash. The head hash printed on each certificate narrows this; an external anchor would remove it.
+- Signing-key files are created with mode 0600, which has no effect on Windows.
+- A retention run needs `user_id` or an explicit `all: true`. Because the seed has users with 2025 activity, "all" after advancing the clock far enough erases hundreds of people; the demo only ever runs it for one person.
 
 ## Assumptions (not legal advice)
 

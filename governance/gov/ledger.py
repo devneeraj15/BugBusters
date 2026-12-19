@@ -47,8 +47,19 @@ def verify(rows: Iterable[Dict]) -> Dict:
     for row in rows:
         seq = row["seq"]
         payload_json = row.get("payload_json") or canonical_json(payload_of(row))
+        try:
+            payload = json.loads(payload_json)
+        except ValueError:
+            payload = None
+        # The hash covers payload_json only, so the copies of ts/type/actor/... kept in
+        # their own columns must be compared with it, or editing a column goes unseen.
+        columns_differ = payload is None or any(
+            k in row and payload.get(k) != row[k]
+            for k in ("ts", "sim_ts", "type", "subject_ref", "actor")
+        )
         bad = (
-            (expected_seq is not None and seq != expected_seq)
+            columns_differ
+            or (expected_seq is not None and seq != expected_seq)
             or row["prev_hash"] != prev
             or row["hash"] != chain_hash(prev, payload_json)
         )

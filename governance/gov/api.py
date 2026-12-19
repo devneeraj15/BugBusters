@@ -12,6 +12,27 @@ from .scheduler import Scheduler
 from .store import Store
 
 
+MAX_BODY_BYTES = 64 * 1024
+# Demo-grade stand-ins, see docs/LIMITATIONS.md. Any caller can send these constants.
+DEMO_PIN = "demo_pin"
+DEMO_GUARDIAN_PIN = "demo_guardian_pin"
+API_TRIGGERS = ("on_demand",)
+
+
+def _int_param(qs: Dict[str, list], name: str) -> Optional[int]:
+    """Parse an optional positive integer query parameter; ValueError means HTTP 400."""
+    raw = qs.get(name, [None])[0]
+    if raw is None:
+        return None
+    try:
+        val = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be a whole number")
+    if val < 1 or val > 10000:
+        raise ValueError(f"{name} must be between 1 and 10000")
+    return val
+
+
 class ApiRouter:
     """Routes /gov/ static assets, /fixtures/* (for comparison mode), and /gov/api/* endpoints."""
 
@@ -51,7 +72,14 @@ class ApiRouter:
         self._send_bytes(handler, code, body, "application/json; charset=utf-8")
 
     def _read_json(self, handler) -> Dict[str, Any]:
-        length = int(handler.headers.get("Content-Length") or "0")
+        try:
+            length = int(handler.headers.get("Content-Length") or "0")
+        except ValueError:
+            raise ValueError("invalid Content-Length")
+        if length < 0 or length > MAX_BODY_BYTES:
+            # Drain a bounded amount so the client reads our 400 instead of a reset.
+            handler.rfile.read(min(max(length, 0), 1024 * 1024))
+            raise ValueError(f"body too large (limit {MAX_BODY_BYTES} bytes)")
         if length == 0:
             return {}
         raw = handler.rfile.read(length)
@@ -74,7 +102,7 @@ class ApiRouter:
     def _serve_file(self, handler, base_dir: Path, rel_name: str, content_type: str) -> None:
         base_resolved = base_dir.resolve()
         target = (base_resolved / rel_name).resolve()
-        if not str(target).startswith(str(base_resolved) + "/") or not target.is_file():
+        if not target.is_relative_to(base_resolved) or not target.is_file():
             self._send_json(handler, 404, {"error": "not found"})
             return
         self._send_bytes(handler, 200, target.read_bytes(), content_type)
@@ -142,6 +170,7 @@ class ApiRouter:
                 "is_minor": is_minor,
                 "guardian_verified": guardian_verified,
                 "purposes": purposes,
+                "guidance": GUIDANCE_NOTICE,
             })
             return
 
@@ -151,9 +180,15 @@ class ApiRouter:
 
         if sub == ["ledger"]:
             subject = qs.get("subject", [None])[0]
-            limit_raw = qs.get("limit", [None])[0]
-            limit = int(limit_raw) if limit_raw is not None else None
-            self._send_json(handler, 200, {"events": self.store.get_ledger(subject_uid=subject, limit=limit)})
+            try:
+                limit = _int_param(qs, "limit")
+            except ValueError as exc:
+                self._send_json(handler, 400, {"error": str(exc)})
+                return
+            self._send_json(handler, 200, {
+                "events": self.store.get_ledger(subject_uid=subject, limit=limit),
+                "guidance": GUIDANCE_NOTICE,
+            })
             return
 
         if len(sub) == 2 and sub[0] == "lineage":
@@ -171,6 +206,7 @@ class ApiRouter:
                 "possible_matches": scan["possible_matches"],
                 "possible_total": scan["possible_total"],
                 "searched_locations": scan["searched_locations"],
+                "guidance": GUIDANCE_NOTICE,
             })
             return
 
@@ -202,7 +238,7 @@ class ApiRouter:
             return
 
         if sub == ["incidents"]:
-            self._send_json(handler, 200, {"incidents": self.store.list_incidents()})
+            self._send_json(handler, 200, {"incidents": self.store.list_incidents(), "guidance": GUIDANCE_NOTICE})
             return
 
         if len(sub) == 2 and sub[0] == "incidents":
@@ -210,7 +246,7 @@ class ApiRouter:
             if not inc:
                 self._send_json(handler, 404, {"error": "incident not found"})
                 return
-            self._send_json(handler, 200, inc)
+            self._send_json(handler, 200, {**inc, "guidance": GUIDANCE_NOTICE})
             return
 
         if len(sub) == 3 and sub[0] == "incidents" and sub[2] == "alerts":
@@ -229,6 +265,7 @@ class ApiRouter:
                     "lang": lang,
                     "people_count": inc["people_count"],
                     "note": "Specify ?user=<user_id> to render an individual draft alert.",
+                    "guidance": GUIDANCE_NOTICE,
                 })
                 return
             person = next((p for p in inc["people"] if p["user_id"] == uid), None)
@@ -238,13 +275,17 @@ class ApiRouter:
             user = self._load_user(uid) or {}
             raw_name = (user.get("name") or "").strip()
             first_name = raw_name.split()[0] if raw_name and identity.has_value(raw_name) else ""
-            text = notices.render_alert({**person, "first_name": first_name}, inc, lang, self.policy_cfg["privacy_contact"])
+            person_ctx = {**person, "first_name": first_name}
+            by_lang = {
+                code: notices.render_alert(person_ctx, inc, code, self.policy_cfg["privacy_contact"])
+                for code in notices.LANGS
+            }
             self._send_json(handler, 200, {
                 "incident_id": inc["id"],
                 "user_id": uid,
                 "lang": lang,
-                lang: text,
-                "text": text,
+                **by_lang,
+                "text": by_lang[lang],
             })
             return
 
@@ -262,8 +303,11 @@ class ApiRouter:
 
         if sub == ["outbox"]:
             kind = qs.get("kind", [None])[0]
-            limit_raw = qs.get("limit", [None])[0]
-            limit = int(limit_raw) if limit_raw is not None else None
+            try:
+                limit = _int_param(qs, "limit")
+            except ValueError as exc:
+                self._send_json(handler, 400, {"error": str(exc)})
+                return
             self._send_json(handler, 200, self.store.list_outbox(kind=kind, limit=limit))
             return
 
@@ -291,11 +335,10 @@ class ApiRouter:
             return
 
         sub = parts[2:]
-        header_actor = (handler.headers.get("X-Actor") or "").strip()
 
         if len(sub) == 2 and sub[0] == "consent":
             uid = sub[1]
-            if body.get("verified_by") != "demo_pin":
+            if body.get("verified_by") != DEMO_PIN:
                 self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
                 return
             user = self._load_user(uid)
@@ -314,19 +357,22 @@ class ApiRouter:
             if action not in ("grant", "withdraw"):
                 self._send_json(handler, 400, {"error": "invalid action; expected grant or withdraw"})
                 return
-            actor = body.get("actor") or header_actor or "data_principal"
-            gv = body.get("guardian_verified")
+            # The person using the page must not be able to name another actor or vouch
+            # for their own guardian: the actor is fixed, and the guardian flag only
+            # changes when the separate guardian PIN is supplied.
+            actor = "data_principal"
+            gv = True if body.get("guardian_pin") == DEMO_GUARDIAN_PIN else None
             res = self.store.set_consent(
                 uid, purpose, action, actor,
-                guardian_verified=bool(gv) if gv is not None else None,
-                details={"verified_by": "demo_pin"},
+                guardian_verified=gv,
+                details={"verified_by": "demo_pin", "guardian_checked": gv is True},
             )
             self._send_json(handler, 200, res)
             return
 
         if len(sub) == 2 and sub[0] == "erasure":
             uid = sub[1]
-            if body.get("verified_by") != "demo_pin":
+            if body.get("verified_by") != DEMO_PIN:
                 self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
                 return
             user = self._load_user(uid)
@@ -337,12 +383,35 @@ class ApiRouter:
                 self._send_json(handler, 200, self.orchestrator.dry_run(uid))
                 return
             trigger = body.get("trigger") or "on_demand"
-            actor = body.get("actor") or header_actor or "data_principal"
-            res = self.orchestrator.erase(uid, trigger=trigger, actor=actor)
+            if trigger not in API_TRIGGERS:
+                self._send_json(handler, 400, {"error": "invalid trigger", "allowed": list(API_TRIGGERS)})
+                return
+            done = self.store.completed_erasure(uid)
+            if done:
+                self._send_json(handler, 409, {
+                    "error": "already_erased",
+                    "cert_id": done["cert_id"],
+                    "completed_at": done["erased_at"],
+                    "guidance": GUIDANCE_NOTICE,
+                })
+                return
+            try:
+                res = self.orchestrator.erase(uid, trigger=trigger, actor="data_principal")
+            except Exception as exc:  # the orchestrator has already rolled back and logged
+                self._send_json(handler, 500, {
+                    "error": "erasure_failed",
+                    "detail": str(exc)[:200],
+                    "rolled_back": True,
+                    "guidance": GUIDANCE_NOTICE,
+                })
+                return
             self._send_json(handler, 200, res)
             return
 
         if sub == ["clock"]:
+            if body.get("verified_by") != DEMO_PIN:
+                self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
+                return
             try:
                 self._send_json(handler, 200, self.scheduler.update_clock(body))
             except ValueError as exc:
@@ -350,8 +419,24 @@ class ApiRouter:
             return
 
         if sub == ["retention", "run"]:
+            if body.get("verified_by") != DEMO_PIN:
+                self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
+                return
             uid = body.get("user_id")
-            self._send_json(handler, 200, self.scheduler.run(user_id=uid))
+            if not uid and body.get("all") is not True:
+                due = self.scheduler.queue()
+                self._send_json(handler, 400, {
+                    "error": "scope_required",
+                    "detail": "Send user_id for one person, or all=true to run for everyone who is due.",
+                    "due_notices": len(due["due_notices"]),
+                    "due_erasures": len(due["due_erasures"]),
+                    "guidance": GUIDANCE_NOTICE,
+                })
+                return
+            try:
+                self._send_json(handler, 200, self.scheduler.run(user_id=uid))
+            except Exception as exc:
+                self._send_json(handler, 500, {"error": "retention_run_failed", "detail": str(exc)[:200]})
             return
 
         self._send_json(handler, 404, {"error": "not found"})

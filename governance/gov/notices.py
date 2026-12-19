@@ -79,11 +79,14 @@ def render_regulator_draft(incident: Dict, contact: str) -> Dict:
         "rules_fired": [r["rule"] for r in incident["rules_fired"]],
         "measures_taken": [
             "Incident recorded in the tamper-evident ledger.",
-            "Per-person plain-language alerts drafted in English, Hindi and Kannada for human review.",
-            "Access by the actor flagged for review.",
+            "Per-person plain-language alerts drafted and stored in English; Hindi and Kannada versions render on request. All need human review before sending.",
+            "Recommended next step: review the actor's access. The tool does not block or flag the actor on its own unless export blocking is switched on.",
         ],
         "contact": contact,
         "detailed_report_due": incident["board_report_due"],
+        "report_window_hours": 72,
+        "countdown": "72-hour window starts at detection (%s) and ends %s" % (
+            incident["detected_at"], incident["board_report_due"]),
         "guidance": GUIDANCE_NOTICE,
     }
     draft["markdown"] = _markdown(draft)
@@ -103,5 +106,6 @@ def _markdown(d: Dict) -> str:
     lines += ["  - %s" % m for m in d["measures_taken"]]
     lines += ["- **Contact:** %s" % d["contact"],
               "- **Detailed report due:** %s (72 hours after detection)" % d["detailed_report_due"],
+              "- **Countdown:** %s" % d["countdown"],
               "", d["guidance"], ""]
     return "\n".join(lines)
