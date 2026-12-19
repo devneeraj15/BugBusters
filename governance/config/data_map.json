@@ -1,0 +1,903 @@
+{
+ "version": 1,
+ "note": "Declared map of every place personal data lives in the seed app. Guidance only.",
+ "locations": [
+  {
+   "location": "shop.db:users",
+   "layer": "sqlite",
+   "pii_fields": [
+    "name",
+    "email",
+    "phone",
+    "dob",
+    "city",
+    "pincode",
+    "address"
+   ],
+   "action": "anonymise",
+   "kept_fields": [
+    "id",
+    "created_at"
+   ],
+   "reason": "Row kept as a tombstone (ID only) so orders and tickets still join and nothing is orphaned.",
+   "purposes": {
+    "name": [
+     "order_fulfilment",
+     "support",
+     "marketing_sms",
+     "marketing_email"
+    ],
+    "email": [
+     "order_fulfilment",
+     "support",
+     "marketing_email"
+    ],
+    "phone": [
+     "order_fulfilment",
+     "support",
+     "marketing_sms"
+    ],
+    "dob": [
+     "age_verification"
+    ],
+    "city": [
+     "order_fulfilment"
+    ],
+    "pincode": [
+     "order_fulfilment"
+    ],
+    "address": [
+     "order_fulfilment"
+    ]
+   },
+   "pii_types": {
+    "name": "name",
+    "email": "email",
+    "phone": "phone",
+    "dob": "date_of_birth",
+    "city": "location",
+    "pincode": "location",
+    "address": "address"
+   },
+   "table": "users",
+   "pk": "id",
+   "user_col": "id"
+  },
+  {
+   "location": "shop.db:orders",
+   "layer": "sqlite",
+   "pii_fields": [
+    "ship_address",
+    "ship_phone"
+   ],
+   "action": "null_fields",
+   "kept_fields": [
+    "id",
+    "user_id",
+    "item",
+    "amount",
+    "status",
+    "created_at"
+   ],
+   "reason": "Business record. Item, amount and status stay so sales totals do not change (basis for keeping is an assumption, not legal advice).",
+   "purposes": {
+    "ship_address": [
+     "order_fulfilment"
+    ],
+    "ship_phone": [
+     "order_fulfilment"
+    ]
+   },
+   "pii_types": {
+    "ship_address": "address",
+    "ship_phone": "phone"
+   },
+   "table": "orders",
+   "pk": "id",
+   "user_col": "user_id"
+  },
+  {
+   "location": "shop.db:tickets",
+   "layer": "sqlite",
+   "pii_fields": [
+    "message"
+   ],
+   "action": "redact_text",
+   "kept_fields": [
+    "id",
+    "user_id",
+    "subject",
+    "created_at"
+   ],
+   "reason": "Ticket stays so support history and counts remain; free text is removed because it can hold contact details or health information.",
+   "purposes": {
+    "message": [
+     "support"
+    ]
+   },
+   "pii_types": {
+    "message": "free_text"
+   },
+   "table": "tickets",
+   "pk": "id",
+   "user_col": "user_id"
+  },
+  {
+   "location": "shop.db:marketing_list",
+   "layer": "sqlite",
+   "pii_fields": [
+    "email",
+    "name",
+    "phone"
+   ],
+   "action": "delete_row",
+   "kept_fields": [
+    "segment"
+   ],
+   "reason": "Row deleted; nothing references it. Matched by email or phone because it has no user_id.",
+   "purposes": {
+    "email": [
+     "marketing_email"
+    ],
+    "name": [
+     "marketing_sms",
+     "marketing_email"
+    ],
+    "phone": [
+     "marketing_sms"
+    ]
+   },
+   "pii_types": {
+    "email": "email",
+    "name": "name",
+    "phone": "phone"
+   },
+   "table": "marketing_list",
+   "pk": "rowid"
+  },
+  {
+   "location": "logs/app.log",
+   "layer": "log",
+   "pii_fields": [
+    "name",
+    "phone",
+    "email",
+    "address",
+    "msg"
+   ],
+   "action": "redact_text",
+   "kept_fields": [],
+   "reason": "Log line kept with the user ID and IP for security history; contact details removed.",
+   "purposes": {
+    "name": [
+     "support"
+    ],
+    "phone": [
+     "support"
+    ],
+    "email": [
+     "support"
+    ],
+    "address": [
+     "support"
+    ],
+    "msg": [
+     "support"
+    ]
+   },
+   "pii_types": {
+    "name": "name",
+    "phone": "phone",
+    "email": "email",
+    "address": "address",
+    "msg": "free_text"
+   }
+  },
+  {
+   "location": "logs/access.log",
+   "layer": "log",
+   "pii_fields": [],
+   "action": "retain",
+   "kept_fields": [],
+   "reason": "Traffic data (user ID and staff ID only) is kept for security logging. Retention period is an assumption.",
+   "purposes": {
+    "user_id": [
+     "security_logging"
+    ]
+   },
+   "pii_types": {
+    "user_id": "identifier"
+   }
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json",
+   "layer": "json",
+   "pii_fields": [
+    "ship_address",
+    "ship_phone"
+   ],
+   "action": "null_fields",
+   "kept_fields": [
+    "order_id",
+    "user_id",
+    "item",
+    "amount",
+    "status",
+    "created_at"
+   ],
+   "reason": "Export keeps business columns so it still matches the orders table.",
+   "purposes": {
+    "ship_address": [
+     "order_fulfilment"
+    ],
+    "ship_phone": [
+     "order_fulfilment"
+    ]
+   },
+   "pii_types": {
+    "ship_address": "address",
+    "ship_phone": "phone"
+   },
+   "user_col": "user_id",
+   "json_shape": "list"
+  },
+  {
+   "location": "data/cache/session_cache.json",
+   "layer": "json",
+   "pii_fields": [
+    "name",
+    "email"
+   ],
+   "action": "delete_key",
+   "kept_fields": [],
+   "reason": "Cache entry removed.",
+   "purposes": {
+    "name": [
+     "order_fulfilment"
+    ],
+    "email": [
+     "order_fulfilment"
+    ]
+   },
+   "pii_types": {
+    "name": "name",
+    "email": "email"
+   },
+   "user_col": "__key__",
+   "json_shape": "dict"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json",
+   "layer": "json",
+   "pii_fields": [
+    "name",
+    "email",
+    "phone",
+    "dob",
+    "city",
+    "pincode",
+    "address"
+   ],
+   "action": "anonymise",
+   "kept_fields": [
+    "id",
+    "created_at"
+   ],
+   "reason": "Backup record anonymised in place; a restore guard stops a restore from bringing the person back.",
+   "purposes": {
+    "name": [
+     "order_fulfilment"
+    ],
+    "email": [
+     "order_fulfilment"
+    ],
+    "phone": [
+     "order_fulfilment"
+    ],
+    "dob": [
+     "order_fulfilment"
+    ],
+    "city": [
+     "order_fulfilment"
+    ],
+    "pincode": [
+     "order_fulfilment"
+    ],
+    "address": [
+     "order_fulfilment"
+    ]
+   },
+   "pii_types": {
+    "name": "name",
+    "email": "email",
+    "phone": "phone",
+    "dob": "date_of_birth",
+    "city": "location",
+    "pincode": "location",
+    "address": "address"
+   },
+   "user_col": "id",
+   "json_shape": "list"
+  },
+  {
+   "location": "data/analytics/events_*.json",
+   "layer": "json",
+   "pii_fields": [
+    "user",
+    "phone_hash_hint",
+    "city"
+   ],
+   "action": "delete_row",
+   "kept_fields": [],
+   "reason": "Events for this person are deleted. phone_hash_hint holds a plain phone number, not a hash.",
+   "purposes": {
+    "user": [
+     "analytics"
+    ],
+    "phone_hash_hint": [
+     "analytics"
+    ],
+    "city": [
+     "analytics"
+    ]
+   },
+   "pii_types": {
+    "user": "identifier",
+    "phone_hash_hint": "phone",
+    "city": "location"
+   },
+   "user_col": "user",
+   "json_shape": "list"
+  }
+ ],
+ "fields": [
+  {
+   "location": "users.name",
+   "store": "shop.db:users",
+   "pii_type": "name",
+   "purposes": [
+    "order_fulfilment",
+    "support",
+    "marketing_sms",
+    "marketing_email"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "users.email",
+   "store": "shop.db:users",
+   "pii_type": "email",
+   "purposes": [
+    "order_fulfilment",
+    "support",
+    "marketing_email"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "users.phone",
+   "store": "shop.db:users",
+   "pii_type": "phone",
+   "purposes": [
+    "order_fulfilment",
+    "support",
+    "marketing_sms"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "users.dob",
+   "store": "shop.db:users",
+   "pii_type": "date_of_birth",
+   "purposes": [
+    "age_verification"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "users.city",
+   "store": "shop.db:users",
+   "pii_type": "location",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "users.pincode",
+   "store": "shop.db:users",
+   "pii_type": "location",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "users.address",
+   "store": "shop.db:users",
+   "pii_type": "address",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "users.id",
+   "store": "shop.db:users",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "users.created_at",
+   "store": "shop.db:users",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "orders.ship_address",
+   "store": "shop.db:orders",
+   "pii_type": "address",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "null_fields",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "orders.ship_phone",
+   "store": "shop.db:orders",
+   "pii_type": "phone",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "null_fields",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "orders.id",
+   "store": "shop.db:orders",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "orders.user_id",
+   "store": "shop.db:orders",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "orders.item",
+   "store": "shop.db:orders",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "orders.amount",
+   "store": "shop.db:orders",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "orders.status",
+   "store": "shop.db:orders",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "orders.created_at",
+   "store": "shop.db:orders",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "tickets.message",
+   "store": "shop.db:tickets",
+   "pii_type": "free_text",
+   "purposes": [
+    "support"
+   ],
+   "erasure_action": "redact_text",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "tickets.id",
+   "store": "shop.db:tickets",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "tickets.user_id",
+   "store": "shop.db:tickets",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "tickets.subject",
+   "store": "shop.db:tickets",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "tickets.created_at",
+   "store": "shop.db:tickets",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "marketing_list.email",
+   "store": "shop.db:marketing_list",
+   "pii_type": "email",
+   "purposes": [
+    "marketing_email"
+   ],
+   "erasure_action": "delete_row",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "marketing_list.name",
+   "store": "shop.db:marketing_list",
+   "pii_type": "name",
+   "purposes": [
+    "marketing_sms",
+    "marketing_email"
+   ],
+   "erasure_action": "delete_row",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "marketing_list.phone",
+   "store": "shop.db:marketing_list",
+   "pii_type": "phone",
+   "purposes": [
+    "marketing_sms"
+   ],
+   "erasure_action": "delete_row",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "marketing_list.segment",
+   "store": "shop.db:marketing_list",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "logs/app.log.name",
+   "store": "logs/app.log",
+   "pii_type": "name",
+   "purposes": [
+    "support"
+   ],
+   "erasure_action": "redact_text",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "logs/app.log.phone",
+   "store": "logs/app.log",
+   "pii_type": "phone",
+   "purposes": [
+    "support"
+   ],
+   "erasure_action": "redact_text",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "logs/app.log.email",
+   "store": "logs/app.log",
+   "pii_type": "email",
+   "purposes": [
+    "support"
+   ],
+   "erasure_action": "redact_text",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "logs/app.log.address",
+   "store": "logs/app.log",
+   "pii_type": "address",
+   "purposes": [
+    "support"
+   ],
+   "erasure_action": "redact_text",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "logs/app.log.msg",
+   "store": "logs/app.log",
+   "pii_type": "free_text",
+   "purposes": [
+    "support"
+   ],
+   "erasure_action": "redact_text",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.ship_address",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "address",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "null_fields",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.ship_phone",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "phone",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "null_fields",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.order_id",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.user_id",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.item",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.amount",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.status",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/exports/orders_export_2026-11.json.created_at",
+   "store": "data/exports/orders_export_2026-11.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/cache/session_cache.json.name",
+   "store": "data/cache/session_cache.json",
+   "pii_type": "name",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "delete_key",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/cache/session_cache.json.email",
+   "store": "data/cache/session_cache.json",
+   "pii_type": "email",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "delete_key",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.name",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "name",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.email",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "email",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.phone",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "phone",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.dob",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "date_of_birth",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.city",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "location",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.pincode",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "location",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.address",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "address",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "anonymise",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.id",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/backups/users_backup_2026-10-31.json.created_at",
+   "store": "data/backups/users_backup_2026-10-31.json",
+   "pii_type": "none",
+   "purposes": [
+    "order_fulfilment"
+   ],
+   "erasure_action": "retain",
+   "retention": "business_record"
+  },
+  {
+   "location": "data/analytics/events_*.json.user",
+   "store": "data/analytics/events_*.json",
+   "pii_type": "identifier",
+   "purposes": [
+    "analytics"
+   ],
+   "erasure_action": "delete_row",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/analytics/events_*.json.phone_hash_hint",
+   "store": "data/analytics/events_*.json",
+   "pii_type": "phone",
+   "purposes": [
+    "analytics"
+   ],
+   "erasure_action": "delete_row",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "data/analytics/events_*.json.city",
+   "store": "data/analytics/events_*.json",
+   "pii_type": "location",
+   "purposes": [
+    "analytics"
+   ],
+   "erasure_action": "delete_row",
+   "retention": "until_erasure"
+  },
+  {
+   "location": "logs/access.log.user_id",
+   "store": "logs/access.log",
+   "pii_type": "identifier",
+   "purposes": [
+    "security_logging"
+   ],
+   "erasure_action": "retain",
+   "retention": "log_retention"
+  }
+ ]
+}

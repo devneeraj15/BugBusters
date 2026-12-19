@@ -1,0 +1,9 @@
+Subject: Your details will be erased in $hours hours
+
+Hello $first_name,
+
+We have no activity on your account since $last_activity. Under our retention rule, your personal details will be erased on $erase_at unless you use your account before then.
+
+Order amounts and totals stay in our books without your personal details. To keep your account, place an order or sign in before that date.
+
+Who to contact: $contact

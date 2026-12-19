@@ -1,0 +1,4 @@
+# The seed app must stay byte-identical on every machine (its sha256 is checked in the demo),
+# so git must never rewrite line endings there.
+ps6_seed_app/** -text
+*.sh text eol=lf
