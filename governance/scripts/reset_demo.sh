@@ -19,4 +19,7 @@ cp -a "$SEED_APP" "$RUNTIME_APP"
 rm -f "$REPO_ROOT/governance.db" "$REPO_ROOT/governance.db-journal" \
       "$REPO_ROOT/governance/governance.db" "$REPO_ROOT/governance/governance.db-journal"
 
+# Rule 8(3) locked store: sealed files and their keys belong to the database that was just removed
+rm -rf "$REPO_ROOT/hold" "$REPO_ROOT/governance/hold" "$REPO_ROOT/governance/keys/hold" "$REPO_ROOT/keys/hold"
+
 echo "Reset complete: runtime/seed_app restored from ps6_seed_app/seed_app (app.py sha256=$ACTUAL_SHA)"

@@ -22,10 +22,9 @@
   }
  ],
  "counts": {
-  "partial": 7,
+  "partial": 8,
   "not_applicable": 4,
-  "built": 2,
-  "gap": 1
+  "built": 2
  },
  "rules": [
   {
@@ -87,10 +86,10 @@
    "rule": "8(3)",
    "title": "Keep personal data and logs one year, then erase",
    "group": "main",
-   "status": "gap",
-   "build": "Order amounts are kept for tax. Access records hold only IDs and are kept.",
-   "gap": "Rule 8(3) asks the shop to keep personal data, traffic data and logs of each processing for at least one year from its date, for State access purposes, then erase unless another law needs longer. Its own example says order details and personal data stay for a year even if the person deletes the account. Today an erasure request blanks personal fields on orders at once.",
-   "action": "Decide with counsel: from 13 May 2027, move the personal details of orders and logs into a locked store for one year after each transaction, then delete them automatically.",
+   "status": "partial",
+   "build": "From 13 May 2027 (or with the demo switch), an erasure request removes the data from every working system and seals database rows and application-log lines in a locked store (AES-256-GCM, key kept apart). Each item is deleted automatically one year after its transaction. The certificate and the customer message say so.",
+   "gap": "The key sits in a file next to the store; a real shop needs a key vault. No service can read the sealed data, so answering an authorised State request is a manual step. Only database rows and application-log lines are held: exports, caches and backups are copies and are erased. Whether holding order personal data is the right reading for each shop is a question for counsel.",
+   "action": "Confirm the reading with counsel, move the key to a key vault, and agree who handles State requests.",
    "in_force_from": "2027-05-13",
    "in_force": false
   },

@@ -48,6 +48,9 @@ def validate_policy(cfg: Dict) -> None:
         raise ValueError("retention.notice_hours must be at least 48 (Rule 8(2): notice at least 48 hours before erasure)")
     if int(cfg.get("grievance_response_days", 30)) > 90:
         raise ValueError("grievance_response_days must not exceed 90 (Rule 14(3))")
+    r83 = cfg.get("rule_8_3") or {}
+    if r83.get("mode", "auto") not in ("auto", "on", "off"):
+        raise ValueError("rule_8_3.mode must be auto, on or off")
     if int((cfg.get("logs") or {}).get("min_retention_days", 365)) < 365:
         raise ValueError("logs.min_retention_days must be at least 365 (Rule 8(3))")
 

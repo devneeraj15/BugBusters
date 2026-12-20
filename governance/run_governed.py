@@ -58,7 +58,7 @@ def create_server(
     store = Store(db_path=gov_db, keys_dir=keys_dir)
     datamap = load_datamap()
     policy_cfg = load_policy()
-    orchestrator = Orchestrator(store, rt, datamap)
+    orchestrator = Orchestrator(store, rt, datamap, policy_cfg)
     scheduler = Scheduler(store, orchestrator, rt, policy_cfg)
     scheduler.sync()
     router = ApiRouter(

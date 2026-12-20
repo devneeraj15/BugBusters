@@ -67,3 +67,12 @@ None.
 - Regulator draft gains `board_intimation{step_1,step_2}`, `location_of_occurrence`, `broad_facts_and_reasons`, `findings_about_person_responsible`, `remedial_measures_to_prevent_recurrence`, `intimations_to_data_principals{drafted,sent,note}`, `no_risk_threshold`. Alert drafts gain a "What we have done so far" paragraph.
 - `policy.json`: `legal_hold{gst_retention_months, orders_years}`, `logs{min_retention_days}`, `grievance_response_days`. The server refuses to start if `notice_hours` < 48, `grievance_response_days` > 90 or `min_retention_days` < 365.
 - Consent decision: new reason `minor_tracking_barred` (analytics for under-18s, guardian or not).
+
+## Rule 8(3) locked store
+
+- `GET /gov/api/hold/<uid>`: `{rule_8_3{active, mode, override, effective_from, min_days, as_of}, holds[{hold_id, request_id, sealed_at, status held|purged, items_total, items_remaining, categories{db,log}, locations, next_delete_after, last_delete_after, purged_at, integrity_ok}], note, guidance}`. Counts and dates only; sealed values are never returned.
+- `POST /gov/api/hold/purge` (PIN): deletes every sealed item whose date has passed (simulated clock); `{purged_items, holds[], as_of}`. `Scheduler.run` also does this and reports `holds_purged`.
+- `POST /gov/api/demo/rule-8-3 {mode: on|off|auto}` (PIN): demo switch; returns the state.
+- `POST /gov/api/erasure/<uid>` response gains `hold` (`null`, or `{hold_id, sealed_at, items, categories, locations, first_delete_after, last_delete_after}`). The certificate body gains `rule_8_3_hold` when a hold was made.
+- Ledger: new event `hold.purged` (hold id and counts only). New table `holds` in the governance database.
+- `policy.json`: `rule_8_3{mode: auto|on|off, effective_from}`.

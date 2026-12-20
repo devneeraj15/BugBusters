@@ -65,6 +65,12 @@ def build(result: Dict, datamap: Dict, ids: Optional[Dict] = None) -> Dict:
         "ledger_head_hash": result["ledger_head_hash"],
         "guidance": GUIDANCE_NOTICE,
     }
+    h = result.get("hold")
+    if h:
+        body["rule_8_3_hold"] = {"applied": True, "items": h["items"], "categories": h["categories"], "locations": h["locations"],
+                                 "first_delete_after": h["first_delete_after"], "last_delete_after": h["last_delete_after"],
+                                 "store": "sealed with AES-256-GCM, key kept apart; no service reads it",
+                                 "then": "deleted automatically on each item's date"}
     if ids:
         leaked = contains_pii(body, ids)
         if leaked:
@@ -94,6 +100,10 @@ def to_html(body: Dict, signature_b64: str, public: bytes) -> str:
     kept = "".join("<li><b>%s</b> (%s): %s</li>" % (e(k["location"]), e(", ".join(k["fields"])), e(k["reason"]))
                    for k in body["kept_items"])
     nc = "".join("<li>%s</li>" % e(x) for x in body["not_covered"])
+    h = body.get("rule_8_3_hold")
+    hold_html = ("<h2>Locked for a year (DPDP Rule 8(3))</h2><p>%d items are sealed (%s) and deleted automatically between %s and %s. "
+                 "They were removed from every working system.</p>" % (h["items"], e(h["store"]), e(str(h["first_delete_after"])), e(str(h["last_delete_after"])))
+                 if h else "")
     return (
         "<!doctype html><html lang='en'><meta charset='utf-8'><title>Erasure certificate %s</title>"
         "<body style='font-family:sans-serif;max-width:860px;margin:2em auto'>"
@@ -103,11 +113,11 @@ def to_html(body: Dict, signature_b64: str, public: bytes) -> str:
         "<h2>Where we looked and what we did</h2>"
         "<table border='1' cellpadding='4' cellspacing='0'><tr><th>Layer</th><th>Location</th><th>Found</th>"
         "<th>Action</th><th>Left after</th></tr>%s</table>"
-        "<h2>Kept, and why</h2><ul>%s</ul>"
+        "%s<h2>Kept, and why</h2><ul>%s</ul>"
         "<h2>Not covered</h2><ul>%s</ul>"
         "<p>Integrity checks: %s</p>"
         "<p>Ledger head: <code>%s</code><br>Signature (Ed25519): <code>%s</code><br>Key fingerprint: <code>%s</code></p>"
         "<footer><small>%s</small></footer></body></html>"
         % (e(body["cert_id"]), e(GUIDANCE_NOTICE), e(body["cert_id"]), e(body["trigger"]), e(body["completed_at"]),
-           rows, kept, nc, e(canonical_json(body["integrity_checks"])), e(body["ledger_head_hash"]),
+           rows, hold_html, kept, nc, e(canonical_json(body["integrity_checks"])), e(body["ledger_head_hash"]),
            e(signature_b64), e(fingerprint(public)), e(GUIDANCE_NOTICE)))

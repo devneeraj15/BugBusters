@@ -5,11 +5,11 @@ import shutil
 import sqlite3
 import time
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import certificate, erasure, identity, lineage, vendor
+from . import certificate, erasure, hold, identity, lineage, vendor
 from .contracts import GUIDANCE_NOTICE
 from .store import Store
 
@@ -57,11 +57,45 @@ class AlreadyErasedError(RuntimeError):
 class Orchestrator:
     """Coordinates cross-storage erasure; snapshots are taken first and restored if anything fails."""
 
-    def __init__(self, store: Store, runtime_root: Path, datamap: Dict[str, Any]):
+    def __init__(self, store: Store, runtime_root: Path, datamap: Dict[str, Any], policy_cfg: Optional[Dict[str, Any]] = None):
         self.store = store
         self.runtime_root = Path(runtime_root)
         self.datamap = datamap
+        self.policy_cfg = policy_cfg or {}
         self.vendor_fault = vendor.FaultState()
+        self.rule83_override: Optional[str] = None      # demo switch: "on" | "off" | None (follow the date)
+        self.hold_dir = Path(store.db_path).parent / "hold"
+
+    def rule_8_3_state(self) -> Dict[str, Any]:
+        cfg = self.policy_cfg.get("rule_8_3") or {}
+        mode = cfg.get("mode", "auto")
+        eff = date.fromisoformat(cfg.get("effective_from", "2027-05-13"))
+        today = self.store.sim_now().date()
+        if self.rule83_override in ("on", "off"):
+            active = self.rule83_override == "on"
+        elif mode in ("on", "off"):
+            active = mode == "on"
+        else:
+            active = today >= eff
+        return {"active": active, "mode": mode, "override": self.rule83_override, "effective_from": eff.isoformat(),
+                "min_days": int((self.policy_cfg.get("logs") or {}).get("min_retention_days", 365)), "as_of": today.isoformat()}
+
+    def purge_holds(self, actor: str = "system") -> Dict[str, Any]:
+        """Delete every sealed item whose date has passed (simulated clock)."""
+        today = self.store.sim_now().date()
+        out, total = [], 0
+        for row in self.store.hold_list(status="held"):
+            try:
+                res = hold.purge_due(self.store, self.hold_dir, row, today)
+            except Exception as exc:                      # unreadable or tampered: leave it and say so
+                out.append({"hold_id": row["hold_id"], "purged": 0, "error": type(exc).__name__})
+                continue
+            if res["purged"]:
+                total += res["purged"]
+                self.store.append_ledger("hold.purged", actor=actor, subject_ref_raw=row["subject_ref"],
+                                         details={"hold_id": row["hold_id"], "items_purged": res["purged"], "items_remaining": res["remaining"]})
+            out.append({"hold_id": row["hold_id"], **res})
+        return {"purged_items": total, "holds": out, "as_of": today.isoformat()}
 
     def _load_user(self, user_id: str) -> Dict[str, Any]:
         conn = sqlite3.connect(self.runtime_root / "shop.db", timeout=10.0)
@@ -171,6 +205,8 @@ class Orchestrator:
             tmp_files: List[Tuple[Path, Path]] = []
             db_conn: Optional[sqlite3.Connection] = None
             keep_snapshots = False
+            sealed_id: Optional[str] = None
+            hold_entries: Optional[List[Dict[str, Any]]] = None
 
             try:
                 scan_before = lineage.scan(self.runtime_root, ids, self.datamap)
@@ -191,6 +227,11 @@ class Orchestrator:
                     snap = snap_dir / loc.replace("/", "__")
                     shutil.copy2(src, snap)
                     snapshots.append((snap, src))
+
+                state83 = self.rule_8_3_state()
+                if state83["active"]:
+                    hold_entries = hold.capture(db_src, self.runtime_root, actions, self.datamap,
+                                                self.store.sim_now().date(), state83["min_days"])
 
                 db_conn = sqlite3.connect(db_src, timeout=10.0)
                 db_conn.execute("PRAGMA foreign_keys=ON")
@@ -242,6 +283,13 @@ class Orchestrator:
                 }
                 completed_at = self.store.sim_now().isoformat(timespec="seconds")
 
+                hold_summary: Optional[Dict[str, Any]] = None
+                if hold_entries:
+                    hold_summary = hold.seal(self.store, self.hold_dir, "hold_" + hashlib.sha256(request_id.encode("utf-8")).hexdigest()[:12],
+                                             request_id, sub_ref, hold_entries, completed_at)
+                    sealed_id = hold_summary["hold_id"]
+                hold_entries = None
+
                 def build_cert_fn(ledger_head_hash: str) -> Dict[str, Any]:
                     return certificate.build(
                         {
@@ -255,6 +303,7 @@ class Orchestrator:
                             "file_hashes": file_hashes,
                             "integrity_checks": integrity_checks,
                             "ledger_head_hash": ledger_head_hash,
+                            "hold": hold_summary,
                         },
                         self.datamap,
                         ids,
@@ -277,6 +326,7 @@ class Orchestrator:
                     "cert_id": cert_id,
                     "subject_ref": sub_ref,
                     "certificate": cert,
+                    "hold": hold_summary,
                     "guidance": GUIDANCE_NOTICE,
                 }
             except Exception as exc:
@@ -289,6 +339,12 @@ class Orchestrator:
                 # Rollback must never stop half way: each step is tried on its own, the
                 # failure is always recorded, and no copy of the data is left behind.
                 problems: List[str] = []
+                hold_entries = None
+                if sealed_id:                              # sealed but not completed: leave nothing behind
+                    try:
+                        hold.discard(self.store, self.hold_dir, sealed_id)
+                    except Exception as e:
+                        problems.append(f"discard hold {sealed_id}: {e}")
                 for tmp, _ in tmp_files:
                     try:
                         tmp.unlink(missing_ok=True)

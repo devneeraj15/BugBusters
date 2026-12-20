@@ -11,6 +11,8 @@ $places
 
 एसएमएस प्रदाता: $vendor_line
 
+$hold_block
+
 जो हमारी पहुँच से बाहर है:
 $not_covered
 

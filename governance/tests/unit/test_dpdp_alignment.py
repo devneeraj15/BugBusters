@@ -85,7 +85,9 @@ class Readiness(unittest.TestCase):
     def test_known_gap_is_reported_and_counts_add_up(self):
         r = dpdp.readiness(CFG, date(2026, 12, 20))
         by = {x["rule"]: x for x in r["rules"]}
-        self.assertEqual(by["8(3)"]["status"], "gap")
+        self.assertEqual(by["8(3)"]["status"], "partial")      # locked store is built; key vault and counsel review remain
+        off = dpdp.readiness({**CFG, "rule_8_3": {"mode": "off"}}, date(2026, 12, 20))
+        self.assertEqual({x["rule"]: x for x in off["rules"]}["8(3)"]["status"], "gap")
         self.assertEqual(by["7"]["status"], "built")
         self.assertEqual(sum(r["counts"].values()), len(r["rules"]))
 

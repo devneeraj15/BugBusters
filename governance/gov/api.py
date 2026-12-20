@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
-from . import certificate, dpdp, identity, lineage, notices, policy as policy_mod, vendor
+from . import certificate, dpdp, hold as hold_mod, identity, lineage, notices, policy as policy_mod, vendor
 from .contracts import GUIDANCE_NOTICE, USER_TOGGLEABLE
 from .orchestrator import Orchestrator, safe_identifier_set
 from .scheduler import Scheduler
@@ -386,6 +386,20 @@ class ApiRouter:
             self._send_json(handler, 200, self._legal_hold(sub[1]))
             return
 
+        if len(sub) == 2 and sub[0] == "hold":
+            ref = self.store.subject_ref(sub[1])
+            rows = []
+            for r in self.store.hold_list(subject_ref=ref):
+                rows.append({"hold_id": r["hold_id"], "request_id": r["request_id"], "sealed_at": r["sealed_at"], "status": r["status"],
+                             "items_total": r["items_total"], "items_remaining": r["items_remaining"],
+                             "categories": json.loads(r["categories_json"]), "locations": json.loads(r["locations_json"]),
+                             "next_delete_after": r["next_delete_after"], "last_delete_after": r["last_delete_after"], "purged_at": r["purged_at"],
+                             "integrity_ok": hold_mod.verify(self.store, self.orchestrator.hold_dir, r) if r["status"] == "held" else None})
+            self._send_json(handler, 200, {"user_id": sub[1], "rule_8_3": self.orchestrator.rule_8_3_state(), "holds": rows,
+                                           "note": "Sealed values are never shown by any service. Retrieval for an authorised request is a manual legal step.",
+                                           "guidance": GUIDANCE_NOTICE})
+            return
+
         if sub == ["dpdp-readiness"]:
             raw = qs.get("as_of", [None])[0]
             try:
@@ -612,6 +626,25 @@ class ApiRouter:
                 self._send_json(handler, 404, {"error": "user not found"})
                 return
             self._send_json(handler, 200, {**self.orchestrator.vendor_delete(uid), "guidance": GUIDANCE_NOTICE})
+            return
+
+        if sub == ["demo", "rule-8-3"]:
+            if body.get("verified_by") != DEMO_PIN:
+                self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
+                return
+            mode = body.get("mode", "auto")
+            if mode not in ("on", "off", "auto"):
+                self._send_json(handler, 400, {"error": "mode must be on, off or auto"})
+                return
+            self.orchestrator.rule83_override = None if mode == "auto" else mode
+            self._send_json(handler, 200, {**self.orchestrator.rule_8_3_state(), "guidance": GUIDANCE_NOTICE})
+            return
+
+        if sub == ["hold", "purge"]:
+            if body.get("verified_by") != DEMO_PIN:
+                self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
+                return
+            self._send_json(handler, 200, {**self.orchestrator.purge_holds(actor="data_principal"), "guidance": GUIDANCE_NOTICE})
             return
 
         if sub == ["demo", "vendor-fault"]:

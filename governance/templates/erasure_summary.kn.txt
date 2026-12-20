@@ -11,6 +11,8 @@ $places
 
 ಎಸ್‌ಎಂಎಸ್ ಪೂರೈಕೆದಾರ: $vendor_line
 
+$hold_block
+
 ನಮ್ಮ ಕೈಗೆ ಸಿಗದಿರುವುದು:
 $not_covered
 

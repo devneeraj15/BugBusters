@@ -133,3 +133,9 @@ The shop app stores names and phones in plain text in several places we may not 
 **Q34. How long do you keep order records?** The longer of 72 months after the annual-return due date for that financial year (CGST s.36) and 8 years from the order date. Each order shows both dates. The 8-year floor is our choice; other laws were not checked.
 
 **Q35. Why is analytics blocked for children when a guardian agrees?** Act s.9(3) bars tracking or behavioural monitoring of children; the exemptions in the Fourth Schedule are for clinics, schools and similar, not shops.
+
+**Q36. How does the locked store work, and who can read it?** On an erasure request after 13 May 2027, personal details are removed from every working system at once. A sealed copy (database rows and application-log lines under a year old) is encrypted with AES-256-GCM, with the key kept in a separate place. Nothing in the app can read it. Each item deletes itself one year after its transaction; when the last one goes the key is destroyed. Answering a State request is a manual legal step.
+
+**Q37. Isn't keeping data after an erasure request the opposite of privacy?** It is a trade-off the Rules force: Rule 8(3) asks shops to keep records of each transaction for a year, and its own example keeps order details even if the person deletes the account. We keep the minimum, lock it away from all use, tell the person exactly what and until when, and delete it automatically. Whether it fits a given shop is for counsel, so it is switchable.
+
+**Q38. What if sealing fails halfway?** The whole erasure rolls back and the sealed file and key are removed. A test forces a failure after sealing and checks that nothing is left and a retry works.

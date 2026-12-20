@@ -4,6 +4,7 @@ Everything rendered here ends with GUIDANCE_NOTICE. Alerts and the regulator dra
 a human reviews them before anything is sent. Hindi and Kannada wording is a first draft that
 needs review by a fluent speaker (see docs/LIMITATIONS.md).
 """
+import re
 from pathlib import Path
 from string import Template
 from typing import Dict
@@ -195,6 +196,22 @@ NOT_COVERED_PLAIN = {
 }
 
 
+HOLD_TEXT = {
+    "en": {"title": "Your data has been removed from our working systems", "head": "What we removed from our working systems",
+           "block": "Locked for a year, then deleted: the personal details on your orders and log lines (%(n)d items) are held in a locked store "
+                    "from now until %(first)s to %(last)s (one year after each transaction), because the DPDP Rules ask shops to keep "
+                    "the records of each transaction for a year. They are not used for anything else, and they are deleted automatically."},
+    "hi": {"title": "आपका डेटा हमारे कामकाजी सिस्टम से हटा दिया गया है", "head": "हमने अपने कामकाजी सिस्टम से क्या हटाया",
+           "block": "एक साल के लिए बंद, फिर मिटाया जाएगा: आपके ऑर्डर और लॉग की निजी जानकारी (%(n)d प्रविष्टियाँ) एक बंद भंडार में %(first)s से %(last)s तक "
+                    "रखी जाएगी (हर लेन-देन के एक साल बाद तक), क्योंकि डीपीडीपी नियम दुकानों से हर लेन-देन का रिकॉर्ड एक साल रखने को कहते हैं। "
+                    "इसका किसी और काम में उपयोग नहीं होता और यह अपने-आप मिट जाएगी।"},
+    "kn": {"title": "ನಿಮ್ಮ ಡೇಟಾವನ್ನು ನಮ್ಮ ಕಾರ್ಯನಿರತ ವ್ಯವಸ್ಥೆಗಳಿಂದ ತೆಗೆದುಹಾಕಲಾಗಿದೆ", "head": "ನಾವು ನಮ್ಮ ಕಾರ್ಯನಿರತ ವ್ಯವಸ್ಥೆಗಳಿಂದ ಏನು ತೆಗೆದುಹಾಕಿದ್ದೇವೆ",
+           "block": "ಒಂದು ವರ್ಷ ಲಾಕ್, ನಂತರ ಅಳಿಸಲಾಗುತ್ತದೆ: ನಿಮ್ಮ ಆರ್ಡರ್ ಮತ್ತು ಲಾಗ್‌ಗಳಲ್ಲಿನ ವೈಯಕ್ತಿಕ ವಿವರಗಳು (%(n)d ನಮೂದುಗಳು) %(first)s ರಿಂದ %(last)s "
+                    "ವರೆಗೆ ಲಾಕ್ ಮಾಡಿದ ಸಂಗ್ರಹದಲ್ಲಿ ಇರುತ್ತವೆ (ಪ್ರತಿ ವಹಿವಾಟಿನ ಒಂದು ವರ್ಷದ ನಂತರ), ಏಕೆಂದರೆ ಡಿಪಿಡಿಪಿ ನಿಯಮಗಳು ಪ್ರತಿ ವಹಿವಾಟಿನ ದಾಖಲೆಯನ್ನು "
+                    "ಒಂದು ವರ್ಷ ಇಡಲು ಅಂಗಡಿಗಳಿಗೆ ಹೇಳುತ್ತವೆ. ಇದನ್ನು ಬೇರೆ ಯಾವುದಕ್ಕೂ ಬಳಸುವುದಿಲ್ಲ ಮತ್ತು ತಾನಾಗಿಯೇ ಅಳಿಸಲಾಗುತ್ತದೆ."},
+}
+
+
 def render_erasure_summary(cert_body: Dict, lang: str, vendor_status: str, hold_years: int, contact: str) -> str:
     """Plain-words summary of what was deleted and kept. Built from counts and place names only: no personal values."""
     changed = [l for l in cert_body["locations"] if l["found"] > 0 and l["action"] != "retain"]
@@ -203,5 +220,16 @@ def render_erasure_summary(cert_body: Dict, lang: str, vendor_status: str, hold_
     body = _load("erasure_summary", lang).substitute(
         count=sum(l["found"] for l in changed), places_n=len(changed), places=places, years=hold_years,
         vendor_line=VENDOR_LINES[vendor_key][lang],
-        not_covered="\n".join("- " + x for x in NOT_COVERED_PLAIN[lang]), contact=contact)
+        hold_block="$HOLD$", not_covered="\n".join("- " + x for x in NOT_COVERED_PLAIN[lang]), contact=contact)
+    h = cert_body.get("rule_8_3_hold")
+    if h:
+        t = HOLD_TEXT[lang]
+        lines = body.split("\n")
+        lines[0] = t["title"]
+        if " (" in lines[2]:
+            lines[2] = t["head"] + " (" + lines[2].split(" (", 1)[1]
+        body = "\n".join(lines).replace("$HOLD$", t["block"] % {"n": h["items"], "first": h["first_delete_after"], "last": h["last_delete_after"]})
+    else:
+        body = body.replace("$HOLD$", "")
+    body = re.sub(r"\n{3,}", "\n\n", body)
     return body.strip() + "\n\n" + GUIDANCE_NOTICE + "\n"

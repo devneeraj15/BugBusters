@@ -31,12 +31,39 @@ function sinkStatus(rows, before, vendor) {
   }).filter(Boolean);
 }
 
+function LockedStore({ st, onAdvance, onReset, onPurge, fixtures, msg }) {
+  const r = st.rule_8_3;
+  const badge = r.active ? (r.override === "on" ? "On (demo switch)" : "In force") : "Starts " + r.effective_from;
+  return (
+    <Card title="Locked store (DPDP Rule 8(3))" aside={<Badge tone={r.active ? "ok" : "neutral"}>{badge}</Badge>}>
+      <p className="muted">From {r.effective_from} the Rules ask shops to keep the personal data and logs of each transaction for at least {r.min_days} days, then erase them. When this is on, an erasure request removes the data from every working system at once and seals a copy here (encrypted, key kept apart). Each item is deleted automatically on its own date. No screen or service can read it.</p>
+      {st.holds.length === 0 ? <p>Nothing is locked for this person.</p> : (
+        <Table caption="Locked items" head={["Sealed", "What", "Items left", "Deleted between", "Status", "Intact"]}
+          rows={st.holds.map(h => [niceTime(h.sealed_at),
+            Object.entries(h.categories).map(([k, n]) => n + (k === "db" ? " database rows" : " log lines")).join(", "),
+            h.items_remaining + " of " + h.items_total,
+            h.status === "purged" ? "all deleted " + h.purged_at : (h.next_delete_after || "-") + " to " + (h.last_delete_after || "-"),
+            <Badge key="s" tone={h.status === "held" ? "warn" : "ok"}>{h.status === "held" ? "locked" : "deleted"}</Badge>,
+            h.integrity_ok === null ? "-" : h.integrity_ok ? <Badge key="i" tone="ok">yes</Badge> : <Badge key="i" tone="bad">NO</Badge>])} />
+      )}
+      <div className="row tight">
+        <button className="btn ghost small" disabled={fixtures} onClick={onPurge}>Run the deletion check now</button>
+        <button className="btn ghost small" disabled={fixtures} onClick={onAdvance}>Demo: move the clock forward 400 days</button>
+        <button className="btn ghost small" disabled={fixtures} onClick={onReset}>Demo: reset the clock</button>
+      </div>
+      {msg && <p role="status">{msg}</p>}
+    </Card>
+  );
+}
+
 export default function Data() {
   const [lin, setLin] = useState(null);
   const [hist, setHist] = useState(null);
   const [scan, setScan] = useState(null);
   const [hold, setHold] = useState(null);
   const [vendor, setVendor] = useState(null);
+  const [holdSt, setHoldSt] = useState(null);
+  const [holdMsg, setHoldMsg] = useState(null);
   const [error, setError] = useState(null);
   const [stamp, setStamp] = useState("");
   const [live, setLive] = useState(false);
@@ -56,8 +83,8 @@ export default function Data() {
 
   const rescan = useCallback(async () => {
     try {
-      const [l, v] = await Promise.all([api("/gov/api/lineage/" + USER), api("/gov/api/vendor/" + USER)]);
-      linRef.current = l; setLin(l); setVendor(v); setBefore(readBefore()); setStamp(new Date().toLocaleTimeString()); setError(null);
+      const [l, v, hs] = await Promise.all([api("/gov/api/lineage/" + USER), api("/gov/api/vendor/" + USER), api("/gov/api/hold/" + USER)]);
+      linRef.current = l; setLin(l); setVendor(v); setHoldSt(hs); setBefore(readBefore()); setStamp(new Date().toLocaleTimeString()); setError(null);
     } catch (e) { setError(e.message); }
   }, []);
   const loadRest = useCallback(async () => {
@@ -87,6 +114,18 @@ export default function Data() {
     try { setCode(await post("/gov/api/otp/request", { user_id: USER })); setStep("code"); setCodeErr(null); }
     catch (e) { setCodeErr(e.message); }
   };
+  const toggle83 = async on => {
+    try {
+      const st = await post("/gov/api/demo/rule-8-3", { mode: on ? "on" : "auto", verified_by: "demo_pin" });
+      setHoldSt(h => ({ ...h, rule_8_3: st }));
+    } catch (e) { setError(e.message); }
+  };
+  const holdAction = async (path, body, okText) => {
+    try {
+      const r = await post(path, { ...body, verified_by: "demo_pin" });
+      setHoldMsg(okText(r)); rescan(); loadRest();
+    } catch (e) { setHoldMsg("Could not do that: " + e.message); }
+  };
   const toggleOutage = async on => {
     setOutage(on);
     try { await post("/gov/api/demo/vendor-fault", { fail_next: on ? 1 : 0, verified_by: "demo_pin" }); } catch (e) { setError(e.message); setOutage(false); }
@@ -101,10 +140,12 @@ export default function Data() {
       setStep(null); setOutage(false);
       const changed = rows.filter(x => x.found > 0 && x.action !== "retain" && x.layer !== "third_party");
       const n = changed.reduce((a, x) => a + x.found, 0);
+      const hd = r.hold;
       const kept = rows.filter(x => x.found > 0 && x.action === "retain").reduce((a, x) => a + x.found, 0);
-      setResult({ tone: "ok", title: "Done in " + secs(r.duration_ms) + ". " + n + " records erased in " + changed.length + " places.",
-        body: [kept ? kept + " traffic-log line was kept on purpose (it holds only IDs, no name or phone)." : "",
-          "Certificate " + r.cert_id + " issued. Checks passed: nothing left on re-scan, no orphaned orders or tickets, order totals unchanged."].filter(Boolean) });
+      setResult({ tone: "ok", title: "Done in " + secs(r.duration_ms) + ". " + n + " records " + (hd ? "removed from every working system" : "erased") + " in " + changed.length + " places.",
+        body: [hd ? hd.items + " of them hold personal details that the DPDP Rules ask to keep for a year (Rule 8(3)). They are sealed in a locked store and deleted automatically between " + hd.first_delete_after + " and " + hd.last_delete_after + "." : "",
+          kept ? kept + " traffic-log line was kept on purpose (it holds only IDs, no name or phone)." : "",
+          "Certificate " + r.cert_id + " issued. Checks passed: nothing left in any working system on re-scan, no orphaned orders or tickets, order totals unchanged."].filter(Boolean) });
     } catch (e) {
       sessionStorage.removeItem(BEFORE_KEY);
       if (e.status === 403) setCodeErr("That code was not accepted. Request a new one.");
@@ -127,12 +168,12 @@ export default function Data() {
   };
 
   if (error && !lin) return <Notice tone="bad" role="alert">Could not load this page: {error}</Notice>;
-  if (!lin || !hist || !scan || !hold || !vendor) return <p className="muted"><Spinner /> Loading…</p>;
+  if (!lin || !hist || !scan || !hold || !vendor || !holdSt) return <p className="muted"><Spinner /> Loading…</p>;
   const rows = sortBySink(lin.summary);
   const holding = rows.filter(r => r.found > 0 && r.action !== "retain");
   const kept = rows.filter(r => r.found > 0 && r.action === "retain");
   const pending = vendor.status === "pending";
-  const sinks = sinkStatus(rows, before, vendor);
+  const sinks = sinkStatus(rows, done ? before : null, vendor);
   return (
     <div className="stack">
       <div>
@@ -159,7 +200,7 @@ export default function Data() {
           <Tile value={holding.length} tone={holding.length ? "bad" : "ok"} label="still hold this person's data" />
           <Tile value={kept.length} label="kept on purpose" />
         </div>
-        <LineageMap summary={rows} before={before} />
+        <LineageMap summary={rows} before={done ? before : null} />
         <Legend />
         <Details summary="Show as a table">
           <Table caption="Places searched" head={["Kind", "Place", "Where exactly", "Records found", "What erasure does"]}
@@ -171,6 +212,10 @@ export default function Data() {
       <Card title="Delete this person's data" tone={done ? "" : "danger"}>
         <p>Erasing removes or blanks the personal details in every place above. Order amounts and totals stay, so the shop's sales figures do not change.</p>
         <p className="muted"><strong>How long:</strong> the target is under 60 seconds for all places. On this demo it usually takes a few seconds or less. The exact time is shown when it finishes.</p>
+        {!done && (
+          <label className="check demo-ctl"><input type="checkbox" checked={holdSt.rule_8_3.override === "on"} onChange={e => toggle83(e.target.checked)} disabled={FIXTURES} />
+            {" "}Demo control: apply DPDP Rule 8(3) now, as it will from {holdSt.rule_8_3.effective_from} (details are locked for a year instead of erased at once)</label>
+        )}
         {!done && (
           <label className="check demo-ctl"><input type="checkbox" checked={outage} onChange={e => toggleOutage(e.target.checked)} disabled={FIXTURES} />
             {" "}Demo control: make the SMS provider fail once (to show the retry step)</label>
@@ -211,6 +256,11 @@ export default function Data() {
           <p className="muted">Draft only; nothing is sent. The Hindi and Kannada text is a first draft that needs a fluent reviewer.</p>
         </Card>
       )}
+
+      <LockedStore st={holdSt} fixtures={FIXTURES} msg={holdMsg}
+        onAdvance={() => holdAction("/gov/api/clock", { advance_days: 400 }, r => "Demo clock moved forward to " + String(r.sim_now).slice(0, 10) + ". Now run the deletion check.")}
+        onReset={() => holdAction("/gov/api/clock", { reset: true }, () => "Demo clock set back to real time.")}
+        onPurge={() => holdAction("/gov/api/hold/purge", {}, r => r.purged_items + " sealed items deleted as of " + r.as_of + ".")} />
 
       <Card title="Kept for tax and accounting records">
         <p className="muted">{hold.basis}</p>
@@ -258,6 +308,7 @@ export default function Data() {
               <p>This will change {holding.length} places ({holding.reduce((a, r) => a + r.found, 0)} records):</p>
               <ul>{holding.map(r => <li key={r.location}>{placeLabel(r.location)}: {ACTION_LABELS[r.action] || r.action} ({r.found})</li>)}</ul>
               {kept.length > 0 && <p className="muted">Kept on purpose: {kept.map(r => placeLabel(r.location)).join(", ")} (IDs only). Order records stay for tax and accounting.</p>}
+              {holdSt.rule_8_3.active && <Notice tone="warn"><strong>DPDP Rule 8(3) applies.</strong> The personal details in the shop database and the application log are removed from every working system now. A sealed copy is held for one year after each transaction, then deleted automatically. It is used for nothing else.</Notice>}
               <p className="muted">Expected time: under 60 seconds. If anything fails part-way, the shop's places are restored and no certificate is issued.</p>
               <p className="muted">Next you will be asked for a one-time code, so nobody else can erase this person's data by accident.</p>
               {codeErr && <p className="bad" role="alert">{codeErr}</p>}

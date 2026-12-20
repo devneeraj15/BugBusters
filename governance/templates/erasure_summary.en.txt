@@ -11,6 +11,8 @@ What we kept, and why:
 
 SMS provider: $vendor_line
 
+$hold_block
+
 What we cannot reach:
 $not_covered
 

@@ -22,7 +22,7 @@ EVENT_TYPES = [
     "erasure.requested", "erasure.notice_sent", "erasure.completed", "erasure.failed",
     "certificate.issued", "incident.detected", "incident.alerts_drafted",
     "incident.regulator_draft",
-    "vendor.deletion_requested", "vendor.deletion_pending", "vendor.deletion_acknowledged",
+    "hold.purged", "vendor.deletion_requested", "vendor.deletion_pending", "vendor.deletion_acknowledged",
 ]
 
 # Always printed in certificates and on the dashboard (rule H3).
