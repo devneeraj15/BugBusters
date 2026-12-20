@@ -184,6 +184,15 @@ class ApiRouter:
         if path == "/gov/app.js":
             self._serve_file(handler, self.dashboard_dir, "app.js", "application/javascript; charset=utf-8")
             return
+        if path.startswith("/gov/assets/"):
+            name = path[len("/gov/assets/"):]
+            ctype = {".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+                     ".svg": "image/svg+xml", ".woff2": "font/woff2"}.get(Path(name).suffix)
+            if not ctype or "/" in name or "\\" in name:
+                self._send_json(handler, 404, {"error": "not found"})
+                return
+            self._serve_file(handler, self.dashboard_dir / "assets", name, ctype)
+            return
         if path.startswith("/fixtures/") or path.startswith("/gov/fixtures/"):
             name = path.split("/fixtures/", 1)[1]
             if not name.endswith(".json") or "/" in name:

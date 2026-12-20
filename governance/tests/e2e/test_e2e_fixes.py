@@ -29,11 +29,19 @@ def _minor_id(runtime_root: Path) -> str:
 
 class TestStaticAndParams(GovernedServerTestBase):
     def test_dashboard_served_and_traversal_refused(self):  # F1 / S1
-        for path in ("/gov/", "/gov/index.html", "/gov/app.js"):
+        import re as _re
+        for path in ("/gov/", "/gov/index.html"):
             code, body, _ = _http(self.base + path)
             self.assertEqual(code, 200, path)
             self.assertTrue(body)
-        for path in ("/gov/../run_governed.py", "/gov/%2e%2e/run_governed.py", "/fixtures/..%5cx.json"):
+        assets = _re.findall(rb'(?:src|href)="(/gov/assets/[^"]+)"', _http(self.base + "/gov/")[1])
+        self.assertTrue(assets, "index.html lists no built assets")
+        for path in (a.decode() for a in assets):
+            code, body, _ = _http(self.base + path)
+            self.assertEqual(code, 200, path)
+            self.assertTrue(body)
+        for path in ("/gov/../run_governed.py", "/gov/%2e%2e/run_governed.py", "/fixtures/..%5cx.json",
+                     "/gov/assets/..%2f..%2frun_governed.py", "/gov/assets/%2e%2e%5crun_governed.py", "/gov/assets/index.html"):
             code, _, _ = _http(self.base + path)
             self.assertEqual(code, 404, path)
 
