@@ -46,3 +46,15 @@ a numbered entry here; P1 applies it to `contracts.py` at the next checkpoint. N
 ## Open requests
 
 None.
+
+## Demo-flow alignment (added after the Phase 1 user-flow review)
+
+- `POST /gov/api/otp/request {user_id}`: demo one-time code (6 digits, 5 minutes, single use, 5 wrong tries). The code is returned in the response because no SMS is sent. `POST /gov/api/erasure/<uid>` now accepts `otp` as an alternative to `verified_by: demo_pin` (the PIN still works for scripts).
+- Erasure response gains `duration_ms` and `vendor` (`{status: none|pending|acknowledged|holds_data, provider_holds, attempts, last_error, next_retry_at, fail_next, mock: true}`).
+- `GET /gov/api/vendor/<uid>`, `POST /gov/api/erasure/<uid>/vendor-retry` (PIN), `POST /gov/api/demo/vendor-fault {fail_next}` (PIN, demo control).
+- `GET /gov/api/lineage/<uid>` and the dry run add a sixth kind of place: `{layer: "third_party", location: "vendor:sms_provider", found, action: "vendor_delete"}` (11 places in total).
+- `GET /gov/api/erasure` requests gain `vendor_status`.
+- `GET /gov/api/erasure/<request_id>/summary?lang=en|hi|kn`: plain-words summary for the person (counts and place names only, no personal values).
+- `GET /gov/api/legal-hold/<uid>`: the order records kept for accounting and tax (order id, item, amount, status, date, keep-until).
+- Ledger event types: `vendor.deletion_requested`, `vendor.deletion_pending`, `vendor.deletion_acknowledged` (attempt number and HTTP status only).
+- `policy.json`: `legal_hold.orders_years` (8, a business assumption).

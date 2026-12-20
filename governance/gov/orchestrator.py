@@ -3,11 +3,13 @@ import hashlib
 import os
 import shutil
 import sqlite3
+import time
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import certificate, erasure, identity, lineage
+from . import certificate, erasure, identity, lineage, vendor
 from .contracts import GUIDANCE_NOTICE
 from .store import Store
 
@@ -59,6 +61,7 @@ class Orchestrator:
         self.store = store
         self.runtime_root = Path(runtime_root)
         self.datamap = datamap
+        self.vendor_fault = vendor.FaultState()
 
     def _load_user(self, user_id: str) -> Dict[str, Any]:
         conn = sqlite3.connect(self.runtime_root / "shop.db", timeout=10.0)
@@ -87,6 +90,63 @@ class Orchestrator:
         }
 
     def erase(
+        self,
+        user_id: str,
+        trigger: str = "on_demand",
+        actor: str = "data_principal",
+        fault_injector=None,
+    ) -> Dict[str, Any]:
+        """Erase the shop's own places (all or nothing), then ask the SMS provider to delete its copy.
+
+        The provider step can never undo or block the local erasure: a 503 leaves the provider marked
+        pending and the caller can retry.
+        """
+        t0 = time.perf_counter()
+        res = self._erase_local(user_id, trigger, actor, fault_injector)
+        res["vendor"] = self.vendor_delete(user_id, request_id=res["request_id"], actor=actor)
+        res["duration_ms"] = int((time.perf_counter() - t0) * 1000)
+        return res
+
+    def vendor_status(self, user_id: str) -> Dict[str, Any]:
+        sub = self.store.subject_ref(user_id)
+        row = self.store.vendor_get(sub) or {}
+        held = vendor.count_for(self.runtime_root, user_id)
+        status = row.get("status") or ("holds_data" if held else "none")
+        return {"status": status, "provider_holds": held, "attempts": row.get("attempts", 0),
+                "last_error": row.get("last_error"), "next_retry_at": row.get("next_retry_at"),
+                "fail_next": self.vendor_fault.fail_next, "mock": True}
+
+    def vendor_delete(self, user_id: str, request_id: Optional[str] = None, actor: str = "data_principal") -> Dict[str, Any]:
+        """One attempt at the provider's deletion webhook. Safe to call again for a retry."""
+        sub = self.store.subject_ref(user_id)
+        prev = self.store.vendor_get(sub)
+        attempts = (prev["attempts"] if prev else 0) + 1
+        now = self.store.sim_now()
+        stamp = now.isoformat(timespec="seconds")
+        rid = request_id or (prev or {}).get("request_id")
+        held = vendor.count_for(self.runtime_root, user_id)
+        if held == 0:
+            if prev and prev["status"] == "acknowledged":
+                return self.vendor_status(user_id)
+            self.store.vendor_put(sub, rid, "none", 0, None, None, stamp)
+            return self.vendor_status(user_id)
+        self.store.append_ledger("vendor.deletion_requested", actor=actor, subject_uid=user_id,
+                                 details={"attempt": attempts, "provider": "mock_sms"})
+        try:
+            vendor.delete_contact(self.runtime_root, user_id, self.vendor_fault)
+        except vendor.VendorUnavailable as exc:
+            backoff = min(2 ** attempts, 300)
+            nxt = (now + timedelta(seconds=backoff)).isoformat(timespec="seconds")
+            self.store.vendor_put(sub, rid, "pending", attempts, str(exc), nxt, stamp)
+            self.store.append_ledger("vendor.deletion_pending", actor=actor, subject_uid=user_id,
+                                     details={"attempt": attempts, "http_status": 503, "retry_in_seconds": backoff})
+            return self.vendor_status(user_id)
+        self.store.vendor_put(sub, rid, "acknowledged", attempts, None, None, stamp)
+        self.store.append_ledger("vendor.deletion_acknowledged", actor=actor, subject_uid=user_id,
+                                 details={"attempt": attempts, "provider": "mock_sms"})
+        return self.vendor_status(user_id)
+
+    def _erase_local(
         self,
         user_id: str,
         trigger: str = "on_demand",

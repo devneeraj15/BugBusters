@@ -6,7 +6,8 @@ export const GUIDANCE = "Guidance only. This tool helps with privacy tasks; it d
 const FIXTURE_FILES = [
   [/^\/gov\/api\/datamap$/, "datamap"], [/^\/gov\/api\/consent\//, "consent_user_402"],
   [/^\/gov\/api\/ledger\/verify/, "ledger_verify"], [/^\/gov\/api\/ledger/, "ledger"],
-  [/^\/gov\/api\/lineage\//, "lineage_user_402"], [/^\/gov\/api\/erasure$/, "erasure"],
+  [/^\/gov\/api\/lineage\//, "lineage_user_402"], [/^\/gov\/api\/erasure\/[^/]+\/summary/, "erasure_summary"], [/^\/gov\/api\/legal-hold\//, "legal_hold"],
+  [/^\/gov\/api\/vendor\//, "vendor_status"], [/^\/gov\/api\/erasure$/, "erasure"],
   [/^\/gov\/api\/certificates\/[^/]+\/verify$/, "cert_verify"], [/^\/gov\/api\/minors$/, "minors"],
   [/^\/gov\/api\/at-rest-scan$/, "at_rest_scan"], [/^\/gov\/api\/certificates\//, "certificate"],
   [/^\/gov\/api\/incidents\/[^/]+\/alerts/, "alerts_user_402"],

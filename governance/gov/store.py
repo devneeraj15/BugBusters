@@ -95,6 +95,15 @@ CREATE TABLE IF NOT EXISTS outbox(
   body TEXT,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS vendor_acks(
+  subject_ref TEXT PRIMARY KEY,
+  request_id TEXT,
+  status TEXT NOT NULL,          -- none | pending | acknowledged
+  attempts INT DEFAULT 0,
+  last_error TEXT,
+  next_retry_at TEXT,
+  updated_at TEXT
+);
 CREATE TABLE IF NOT EXISTS sim_clock(
   id INTEGER PRIMARY KEY CHECK(id=1),
   offset_seconds INT DEFAULT 0
@@ -614,6 +623,27 @@ class Store:
             conn.close()
 
     # --- Access events, incidents, outbox ---
+
+    def vendor_get(self, subject_ref: str) -> Optional[Dict[str, Any]]:
+        conn = self._connect()
+        try:
+            row = conn.execute("SELECT * FROM vendor_acks WHERE subject_ref=?", (subject_ref,)).fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+    def vendor_put(self, subject_ref: str, request_id: Optional[str], status: str, attempts: int,
+                   last_error: Optional[str], next_retry_at: Optional[str], updated_at: str) -> None:
+        with self.write_lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "INSERT OR REPLACE INTO vendor_acks(subject_ref, request_id, status, attempts, last_error, next_retry_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (subject_ref, request_id, status, attempts, last_error, next_retry_at, updated_at))
+                conn.commit()
+            finally:
+                conn.close()
 
     def record_access_event(self, event: Dict[str, Any]) -> None:
         with self.write_lock:

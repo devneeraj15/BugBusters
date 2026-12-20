@@ -109,3 +109,44 @@ def _markdown(d: Dict) -> str:
               "- **Countdown:** %s" % d["countdown"],
               "", d["guidance"], ""]
     return "\n".join(lines)
+
+# ---- plain-words summary shown to the person after erasure --------------------------------------------
+PLACE_NAMES = {
+    "shop.db:users": {"en": "Customer account", "hi": "ग्राहक खाता", "kn": "ಗ್ರಾಹಕ ಖಾತೆ"},
+    "shop.db:orders": {"en": "Orders (delivery address and phone)", "hi": "ऑर्डर (डिलीवरी पता और फ़ोन)", "kn": "ಆರ್ಡರ್‌ಗಳು (ವಿತರಣಾ ವಿಳಾಸ ಮತ್ತು ಫೋನ್)"},
+    "shop.db:tickets": {"en": "Support messages", "hi": "सहायता संदेश", "kn": "ಬೆಂಬಲ ಸಂದೇಶಗಳು"},
+    "shop.db:marketing_list": {"en": "Marketing list", "hi": "मार्केटिंग सूची", "kn": "ಮಾರ್ಕೆಟಿಂಗ್ ಪಟ್ಟಿ"},
+    "logs/app.log": {"en": "Application log", "hi": "एप्लिकेशन लॉग", "kn": "ಅಪ್ಲಿಕೇಶನ್ ಲಾಗ್"},
+    "data/exports/orders_export_2026-11.json": {"en": "November orders export", "hi": "नवंबर का ऑर्डर एक्सपोर्ट", "kn": "ನವೆಂಬರ್ ಆರ್ಡರ್ ಎಕ್ಸ್‌ಪೋರ್ಟ್"},
+    "data/cache/session_cache.json": {"en": "Login session cache", "hi": "लॉगिन सेशन कैश", "kn": "ಲಾಗಿನ್ ಸೆಷನ್ ಕ್ಯಾಶ್"},
+    "data/backups/users_backup_2026-10-31.json": {"en": "Customer backup file", "hi": "ग्राहक बैकअप फ़ाइल", "kn": "ಗ್ರಾಹಕ ಬ್ಯಾಕಪ್ ಫೈಲ್"},
+    "data/analytics/events_*.json": {"en": "Analytics events", "hi": "एनालिटिक्स इवेंट", "kn": "ಅನಾಲಿಟಿಕ್ಸ್ ಈವೆಂಟ್‌ಗಳು"},
+}
+VENDOR_LINES = {
+    "acknowledged": {"en": "The SMS provider confirmed it deleted your number.",
+                     "hi": "एसएमएस प्रदाता ने पुष्टि की कि उसने आपका नंबर मिटा दिया है।",
+                     "kn": "ಎಸ್‌ಎಂಎಸ್ ಪೂರೈಕೆದಾರರು ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಅಳಿಸಿದ್ದಾರೆ ಎಂದು ದೃಢಪಡಿಸಿದ್ದಾರೆ."},
+    "pending": {"en": "We asked the SMS provider to delete your number. They have not confirmed yet, so we are trying again.",
+                "hi": "हमने एसएमएस प्रदाता से आपका नंबर मिटाने को कहा है। उन्होंने अभी पुष्टि नहीं की है, इसलिए हम फिर कोशिश कर रहे हैं।",
+                "kn": "ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಅಳಿಸಲು ನಾವು ಎಸ್‌ಎಂಎಸ್ ಪೂರೈಕೆದಾರರನ್ನು ಕೇಳಿದ್ದೇವೆ. ಅವರು ಇನ್ನೂ ದೃಢಪಡಿಸಿಲ್ಲ, ಆದ್ದರಿಂದ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸುತ್ತಿದ್ದೇವೆ."},
+    "none": {"en": "Your number was never shared with the SMS provider.",
+             "hi": "आपका नंबर एसएमएस प्रदाता को कभी नहीं दिया गया।",
+             "kn": "ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಎಸ್‌ಎಂಎಸ್ ಪೂರೈಕೆದಾರರಿಗೆ ಎಂದಿಗೂ ನೀಡಿಲ್ಲ."},
+}
+NOT_COVERED_PLAIN = {
+    "en": ["Copies outside our systems, such as screenshots or files saved elsewhere.", "Backups other than the one backup file we found."],
+    "hi": ["हमारे सिस्टम के बाहर की कॉपियाँ, जैसे स्क्रीनशॉट या कहीं और सहेजी फ़ाइलें।", "हमें मिली एक बैकअप फ़ाइल के अलावा दूसरे बैकअप।"],
+    "kn": ["ನಮ್ಮ ವ್ಯವಸ್ಥೆಯ ಹೊರಗಿನ ಪ್ರತಿಗಳು, ಉದಾಹರಣೆಗೆ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಅಥವಾ ಬೇರೆಡೆ ಉಳಿಸಿದ ಫೈಲ್‌ಗಳು.", "ನಮಗೆ ಸಿಕ್ಕ ಒಂದು ಬ್ಯಾಕಪ್ ಫೈಲ್ ಹೊರತಾದ ಬೇರೆ ಬ್ಯಾಕಪ್‌ಗಳು."],
+}
+
+
+def render_erasure_summary(cert_body: Dict, lang: str, vendor_status: str, hold_years: int, contact: str) -> str:
+    """Plain-words summary of what was deleted and kept. Built from counts and place names only: no personal values."""
+    changed = [l for l in cert_body["locations"] if l["found"] > 0 and l["action"] != "retain"]
+    places = "\n".join("- %s (%d)" % (PLACE_NAMES.get(l["location"], {}).get(lang, l["location"]), l["found"]) for l in changed)
+    vendor_key = vendor_status if vendor_status in VENDOR_LINES else "none"
+    body = _load("erasure_summary", lang).substitute(
+        count=sum(l["found"] for l in changed), places_n=len(changed), places=places, years=hold_years,
+        vendor_line=VENDOR_LINES[vendor_key][lang],
+        not_covered="\n".join("- " + x for x in NOT_COVERED_PLAIN[lang]), contact=contact)
+    return body.strip() + "\n\n" + GUIDANCE_NOTICE + "\n"

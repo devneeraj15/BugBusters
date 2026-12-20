@@ -17,7 +17,7 @@ export const Legend = () => (
 );
 
 export default function LineageMap({ summary, before }) {
-  const W = 720, H = 450, cx = 360, cy = 225, rx = 272, ry = 168, bw = 148, bh = 46;
+  const W = 780, H = 450, cx = 390, cy = 225, rx = 300, ry = 168, bw = 148, bh = 46;
   return (
     <svg viewBox={"0 0 " + W + " " + H} className="lmap" role="img"
       aria-label={"Map of " + summary.length + " places searched for " + USER + ". The table below lists the same places."}>

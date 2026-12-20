@@ -35,11 +35,24 @@ export const blockReason = r => BLOCK_REASONS[r] || r;
 export const ACTION_LABELS = {
   null_fields: "blank the personal fields", redact_text: "redact in the text", delete_key: "remove the entry", anonymise: "anonymise",
   delete_row: "delete the row", retain: "keep (not personal enough to erase)",
+  vendor_delete: "ask the provider to delete it (can fail and be retried)",
 };
+
+// The five kinds of place from the product story, plus files and backups. Rows are ordered by this list.
+export const SINKS = ["Database", "Cache", "Analytics", "Logs", "Third party", "Files and backups"];
+export const sinkOf = loc => {
+  if (loc.startsWith("shop.db:")) return "Database";
+  if (loc.startsWith("data/cache/")) return "Cache";
+  if (loc.startsWith("data/analytics/")) return "Analytics";
+  if (loc.startsWith("logs/")) return "Logs";
+  if (loc.startsWith("vendor:")) return "Third party";
+  return "Files and backups";
+};
+export const sortBySink = rows => [...rows].sort((a, b) => SINKS.indexOf(sinkOf(a.location)) - SINKS.indexOf(sinkOf(b.location)));
 export const PLACE_LABELS = {
   "shop.db:users": "Customer accounts", "shop.db:orders": "Orders", "shop.db:tickets": "Support tickets", "shop.db:marketing_list": "Marketing list",
   "logs/app.log": "Application log", "logs/access.log": "Access log", "data/exports/orders_export_2026-11.json": "November orders export",
-  "data/cache/session_cache.json": "Session cache", "data/backups/users_backup_2026-10-31.json": "Customer backup file", "data/analytics/events_*.json": "Analytics events",
+  "vendor:sms_provider": "SMS provider (mock)", "data/cache/session_cache.json": "Session cache", "data/backups/users_backup_2026-10-31.json": "Customer backup file", "data/analytics/events_*.json": "Analytics events",
 };
 export const placeLabel = loc => PLACE_LABELS[loc] || loc;
 

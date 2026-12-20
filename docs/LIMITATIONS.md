@@ -52,3 +52,11 @@ This list is also shown in the dashboard and printed (as `not_covered`) in every
 - Encrypting existing plaintext with per-user keys and destroying the key on erasure (crypto-shredding). The existing data is already plaintext, so it would not help; it is future work for new data and backups.
 - Calling third-party deletion endpoints (the SMS provider is listed as not covered).
 - Real authentication, Postgres or Redis, and machine-learning anomaly detection.
+
+## Demo-flow additions: what is a stand-in
+
+- **The SMS provider is a mock** (`gov/vendor.py`, a JSON file under `data/vendor/`). It holds a contact only after a marketing text is allowed. Its 503 is a demo switch, and the retry queue is simulated: the next automatic try is shown, but a person presses Retry. A real provider's deletion API, authentication and delivery guarantees were not checked.
+- **The one-time code is a demo stand-in.** The server shows the code on screen because no SMS is sent. The demo PIN still works for scripts, so this is not real verification.
+- **Keep period for orders (8 years from each order date) is a business choice for the demo,** not legal advice. No specific tax rule was checked.
+- **The plain-words summaries are drafts.** The Hindi and Kannada text needs a fluent reviewer.
+- **Not built, on purpose:** tokenization and per-user key destruction. The seed data is already plaintext, so destroying a key would not make it unreadable.

@@ -1,11 +1,16 @@
 """Governance HTTP router (/gov/* and static /gov/ dashboard). Owner: P1."""
+import hmac
 import json
+import secrets
 import sqlite3
+import threading
+import time
+from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
-from . import certificate, identity, lineage, notices, policy as policy_mod
+from . import certificate, identity, lineage, notices, policy as policy_mod, vendor
 from .contracts import GUIDANCE_NOTICE, USER_TOGGLEABLE
 from .orchestrator import Orchestrator, safe_identifier_set
 from .scheduler import Scheduler
@@ -55,6 +60,8 @@ class ApiRouter:
         self.runtime_root = Path(runtime_root)
         self.dashboard_dir = Path(dashboard_dir)
         self.fixtures_dir = Path(fixtures_dir)
+        self._otps: Dict[str, list] = {}   # user_id -> [code, expires_epoch, wrong_tries]
+        self._otp_lock = threading.Lock()
         self.fields_by_purpose: Dict[str, list] = {}
         for f in datamap["fields"]:
             for p in f["purposes"]:
@@ -98,6 +105,58 @@ class ApiRouter:
             return dict(row) if row else None
         finally:
             conn.close()
+
+    def _vendor_row(self, uid: str) -> Dict[str, Any]:
+        return {"layer": vendor.PLACE_LAYER, "location": vendor.PLACE_ID,
+                "found": vendor.count_for(self.runtime_root, uid), "action": "vendor_delete"}
+
+    def _otp_issue(self, uid: str) -> str:
+        code = "%06d" % secrets.randbelow(10 ** 6)
+        with self._otp_lock:
+            self._otps[uid] = [code, time.time() + 300, 0]
+        return code
+
+    def _otp_ok(self, uid: str, code: Any) -> bool:
+        """Single-use, 5 minutes, 5 wrong tries. Demo stand-in for a code sent to the person's phone."""
+        if not isinstance(code, str):
+            return False
+        with self._otp_lock:
+            item = self._otps.get(uid)
+            if not item or time.time() > item[1]:
+                self._otps.pop(uid, None)
+                return False
+            if hmac.compare_digest(item[0], code.strip()):
+                self._otps.pop(uid, None)
+                return True
+            item[2] += 1
+            if item[2] >= 5:
+                self._otps.pop(uid, None)
+            return False
+
+    def _legal_hold(self, uid: str) -> Dict[str, Any]:
+        years = int((self.policy_cfg.get("legal_hold") or {}).get("orders_years", 8))
+        conn = sqlite3.connect(self.runtime_root / "shop.db", timeout=10.0)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute("SELECT id, item, amount, status, created_at FROM orders WHERE user_id=? ORDER BY created_at, id", (uid,)).fetchall()
+        finally:
+            conn.close()
+        orders = []
+        for r in rows:
+            until = None
+            try:
+                d = date.fromisoformat(str(r["created_at"])[:10])
+                try:
+                    until = d.replace(year=d.year + years).isoformat()
+                except ValueError:
+                    until = d.replace(year=d.year + years, day=28).isoformat()
+            except ValueError:
+                pass
+            orders.append({"id": r["id"], "item": r["item"], "amount": r["amount"], "status": r["status"],
+                           "created_at": r["created_at"], "keep_until": until})
+        return {"user_id": uid, "years": years, "count": len(orders), "total": sum(o["amount"] or 0 for o in orders), "orders": orders,
+                "basis": "Kept for accounting and tax. The %d-year period is a business choice for the demo, not legal advice." % years,
+                "guidance": GUIDANCE_NOTICE}
 
     def _minors_summary(self) -> Dict[str, Any]:
         """Count and status-check users under 18 without exposing personal values."""
@@ -272,7 +331,7 @@ class ApiRouter:
             self._send_json(handler, 200, {
                 "subject_ref": self.store.subject_ref(uid),
                 "findings": scan["findings"],
-                "summary": lineage.summarise(scan["findings"], self.datamap),
+                "summary": lineage.summarise(scan["findings"], self.datamap) + [self._vendor_row(uid)],
                 "possible_matches": scan["possible_matches"],
                 "possible_total": scan["possible_total"],
                 "searched_locations": scan["searched_locations"],
@@ -281,7 +340,43 @@ class ApiRouter:
             return
 
         if sub == ["erasure"]:
-            self._send_json(handler, 200, {"requests": self.store.list_erasure_requests()})
+            reqs = self.store.list_erasure_requests()
+            for r in reqs:
+                v = self.store.vendor_get(r["subject_ref"])
+                r["vendor_status"] = v["status"] if v else None
+            self._send_json(handler, 200, {"requests": reqs})
+            return
+
+        if len(sub) == 3 and sub[0] == "erasure" and sub[2] == "summary":
+            lang = qs.get("lang", ["en"])[0]
+            if lang not in notices.LANGS:
+                self._send_json(handler, 400, {"error": "unsupported language", "allowed": list(notices.LANGS)})
+                return
+            req = next((r for r in self.store.list_erasure_requests() if r["request_id"] == sub[1]), None)
+            cert = self.store.get_certificate(req["cert_id"]) if req and req.get("cert_id") else None
+            if not req or not cert:
+                self._send_json(handler, 404, {"error": "no completed erasure with that id"})
+                return
+            v = self.store.vendor_get(req["subject_ref"])
+            years = int((self.policy_cfg.get("legal_hold") or {}).get("orders_years", 8))
+            text = notices.render_erasure_summary(cert["body"], lang, (v or {}).get("status") or "none", years,
+                                                  self.policy_cfg.get("privacy_contact", ""))
+            self._send_json(handler, 200, {"request_id": req["request_id"], "lang": lang, "text": text,
+                                           "vendor_status": (v or {}).get("status") or "none", "guidance": GUIDANCE_NOTICE})
+            return
+
+        if len(sub) == 2 and sub[0] == "legal-hold":
+            if not self._load_user(sub[1]):
+                self._send_json(handler, 404, {"error": "user not found"})
+                return
+            self._send_json(handler, 200, self._legal_hold(sub[1]))
+            return
+
+        if len(sub) == 2 and sub[0] == "vendor":
+            if not self._load_user(sub[1]):
+                self._send_json(handler, 404, {"error": "user not found"})
+                return
+            self._send_json(handler, 200, {**self.orchestrator.vendor_status(sub[1]), "guidance": GUIDANCE_NOTICE})
             return
 
         if len(sub) == 3 and sub[0] == "certificates" and sub[2] == "verify":
@@ -468,9 +563,45 @@ class ApiRouter:
             self._send_json(handler, 200, res)
             return
 
-        if len(sub) == 2 and sub[0] == "erasure":
+        if sub == ["otp", "request"]:
+            uid = body.get("user_id")
+            if not isinstance(uid, str) or not self._load_user(uid):
+                self._send_json(handler, 404, {"error": "user not found"})
+                return
+            code = self._otp_issue(uid)
+            self._send_json(handler, 200, {
+                "sent": True, "channel": "demo", "expires_in_seconds": 300, "demo_code": code,
+                "note": "Demo mode: no SMS is sent, so the code is shown here. In real use it goes to the person's phone.",
+                "guidance": GUIDANCE_NOTICE})
+            return
+
+        if len(sub) == 3 and sub[0] == "erasure" and sub[2] == "vendor-retry":
             uid = sub[1]
             if body.get("verified_by") != DEMO_PIN:
+                self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
+                return
+            if not self._load_user(uid):
+                self._send_json(handler, 404, {"error": "user not found"})
+                return
+            self._send_json(handler, 200, {**self.orchestrator.vendor_delete(uid), "guidance": GUIDANCE_NOTICE})
+            return
+
+        if sub == ["demo", "vendor-fault"]:
+            if body.get("verified_by") != DEMO_PIN:
+                self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
+                return
+            try:
+                n = int(body.get("fail_next", 0))
+            except (TypeError, ValueError):
+                self._send_json(handler, 400, {"error": "fail_next must be a whole number"})
+                return
+            self.orchestrator.vendor_fault.set(n)
+            self._send_json(handler, 200, {"fail_next": self.orchestrator.vendor_fault.fail_next, "mock": True, "guidance": GUIDANCE_NOTICE})
+            return
+
+        if len(sub) == 2 and sub[0] == "erasure":
+            uid = sub[1]
+            if body.get("verified_by") != DEMO_PIN and not self._otp_ok(uid, body.get("otp")):
                 self._send_json(handler, 403, {"error": "verification_required", "guidance": GUIDANCE_NOTICE})
                 return
             user = self._load_user(uid)
@@ -478,7 +609,9 @@ class ApiRouter:
                 self._send_json(handler, 404, {"error": "user not found"})
                 return
             if body.get("dry_run"):
-                self._send_json(handler, 200, self.orchestrator.dry_run(uid))
+                dry = self.orchestrator.dry_run(uid)
+                dry["summary"] = dry["summary"] + [self._vendor_row(uid)]
+                self._send_json(handler, 200, dry)
                 return
             trigger = body.get("trigger") or "on_demand"
             if trigger not in API_TRIGGERS:
