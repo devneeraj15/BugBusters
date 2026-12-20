@@ -130,3 +130,7 @@ Scroll down once: the two roles, the four stages (consent gate, ten-place discov
 | Server died mid-demo | Switch to the hosted site, which needs no server: `https://shubhamvithalkar.github.io/BugBusters/`. |
 | "Already erased" message | Expected: one erasure per fresh start. Local: run `reset_demo.sh`. Hosted: open a new tab. |
 | Page 1 button opens the wrong place | Opened from disk it points to `127.0.0.1:8000` (start the server); on the hosted site it opens `app/`. |
+
+## Language switch
+
+Every page has EN / हिन्दी / ಕನ್ನಡ buttons. The choice is remembered and carries from page 1 to pages 2 and 3, and it changes the whole page, including the 3D labels, tables, notices and buttons. Hindi and Kannada are first drafts for fluent review. File names, IDs and product names stay in English on purpose.
