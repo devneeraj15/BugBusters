@@ -18,7 +18,20 @@ browser -> cdn (nginx cache, :8080) -> lb (nginx, round robin) -> api1 | api2 | 
 
 Not here yet: the lineage map, certificates, breach rules, locked store and DPDP readiness tab (they live in the single-server build), per-server health checks beyond nginx's, backups.
 
-## Run it
+## Check it (one command)
+
+Open Docker Desktop, wait for "Engine running", then in Git Bash:
+
+```
+cd scaled
+bash scripts/check.sh
+```
+
+It starts the stack if needed, loads the data once, and prints PASS or FAIL for 14 checks: containers, load balancer rotation, consent gate, log chain, Kafka erasure, failover with one server stopped, and the CDN stand-in. It ends with `ALL CHECKS PASSED`. Each run erases two random synthetic people, so it can be run again and again.
+
+To look around by hand afterwards: dashboard <http://localhost:8080/gov/>, health <http://localhost:8080/health> (refresh and watch `x-served-by` change). Stop everything with `docker compose stop` (data is kept) or `docker compose down -v` (wipes the data too).
+
+## Run it step by step
 
 1. Restart the PC once, then open Docker Desktop and wait for "Engine running".
 2. `cd scaled`
