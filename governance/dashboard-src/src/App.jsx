@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FIXTURES, GUIDANCE, STORY_URL, USER, api, getActiveUser } from "./api.js";
 import { clearSession, getSession, setSession } from "./auth.js";
 import { LangContext, STR } from "./i18n.js";
+import { applyDomLanguage } from "./i18nDom.js";
 import { Icon, Badge } from "./ui.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
@@ -71,6 +72,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    applyDomLanguage(lang);
     try { localStorage.setItem("cm_lang", lang); } catch { /* private mode */ }
   }, [lang]);
 

@@ -25,6 +25,7 @@
     var safeQp = queryApiParam();
     if (safeQp) return safeQp;
     if (location.protocol === "http:" || location.protocol === "https:") {
+      if (location.pathname.indexOf("/story") === 0) return location.origin;
       if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
         if (location.port === "8000") return location.origin;
       }

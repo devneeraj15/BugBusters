@@ -1,0 +1,9 @@
+.git
+.venv
+runtime
+governance.db
+governance/keys
+governance/dashboard-src/node_modules
+docs/ConsentMesh_Demo.mp4
+__pycache__
+*.pyc

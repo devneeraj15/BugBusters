@@ -178,6 +178,16 @@ def make_governed_handler(
                 self.send_header(k, v)
             self.end_headers()
 
+        def do_HEAD(self) -> None:
+            clean_path = self.path.split("?")[0]
+            ok_paths = ("/", "/story", "/story/", "/gov", "/gov/", "/api/health", "/gov/api/health")
+            self.send_response(200 if clean_path in ok_paths else 404)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", "0")
+            for k, v in cors_headers_for(self.headers.get("Origin")).items():
+                self.send_header(k, v)
+            self.end_headers()
+
         def do_GET(self) -> None:
             clean_path = self.path.split("?")[0]
             if live_router.matches_get(clean_path):
@@ -185,7 +195,7 @@ def make_governed_handler(
                 return
             if clean_path == "/" and "text/html" in (self.headers.get("Accept") or ""):
                 self.send_response(302)
-                self.send_header("Location", "/gov/")
+                self.send_header("Location", "/story/")
                 self.end_headers()
                 return
             if clean_path == "/gov" or clean_path.startswith("/gov/") or clean_path.startswith("/fixtures/"):

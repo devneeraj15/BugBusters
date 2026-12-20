@@ -30,7 +30,7 @@ async function sha256(text) {
 async function loadFixtures(fixtureUrl) {
   if (fx) return;
   const names = ["consent_user_402", "ledger", "lineage_user_402", "vendor_status", "hold_status", "erasure",
-    "legal_hold", "certificate", "erasure_summary", "dpdp_readiness"];
+    "legal_hold", "certificate", "erasure_summary", "dpdp_readiness", "cert_verify"];
   const got = await Promise.all(names.map(n => fetch(fixtureUrl(n + ".json")).then(r => r.json())));
   fx = Object.fromEntries(names.map((n, i) => [n, got[i]]));
   try { st = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { st = null; }
@@ -181,6 +181,9 @@ export async function simApi(path, opts, fixtureUrl) {
     return d;
   }
   if (m(/^\/gov\/api\/erasure\/[^/]+\/summary$/)) { const s = clone(fx.erasure_summary); s.vendor_status = st.vendor.status; return s; }
+  if (m(/^\/gov\/api\/certificates\/[^/]+\/verify$/)) {
+    const v = clone(fx.cert_verify); v.cert_id = clean.split("/")[4]; v.ledger_head_hash = st.events[st.events.length - 1].hash; return v;
+  }
   if (m(/^\/gov\/api\/certificates\//)) { const c = clone(fx.certificate); if (st.cert) c.body.cert_id = st.cert; return c; }
   return null; // not handled here: caller falls back to the plain fixture files
 }

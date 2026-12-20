@@ -19,7 +19,7 @@ header.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;just
 .steps span,.steps a{padding:8px 14px;border-radius:9px;font-size:14px;font-weight:600;text-decoration:none;color:var(--mute)}
 .steps .on{background:#fff;color:var(--ink);box-shadow:var(--shadow)}.steps a:hover{color:var(--cobalt)}
 .ctl{display:flex;align-items:center;gap:12px}
-.lang{background:#fff;border:1px solid var(--line2);color:var(--ink);padding:8px 14px;border-radius:10px;font:inherit;font-size:14px;cursor:pointer}
+.langg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#fff}.langg button{background:transparent;border:0;color:var(--ink);padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}.langg button[aria-pressed=true]{background:var(--ink);color:#fff}.langg button:focus-visible{outline:2px solid var(--blue,#1d4ed8);outline-offset:-2px}
 .hint{font-size:14px;color:var(--bad);font-weight:700;animation:nudge 1.1s ease-in-out infinite;white-space:nowrap}
 body.on .hint{display:none}@keyframes nudge{50%{transform:translateX(6px)}}
 .switch{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
@@ -135,7 +135,7 @@ body.on .sg.on{opacity:1}
   <div class="ctl">
     <span class="mode-pill" id="mode-badge" title="Backend connection status"><i></i><span id="mode-txt">STATIC DEMO MODE</span></span>
     <span class="hint" data-i="hint">Turn it on →</span>
-    <button class="lang" id="lang" aria-label="Switch language">हिन्दी</button>
+    <div class="langg" id="langg" role="group" aria-label="Language"><button type="button" data-l="en">EN</button><button type="button" data-l="hi">हिन्दी</button><button type="button" data-l="kn">ಕನ್ನಡ</button></div>
     <label class="switch"><input type="checkbox" id="sw" role="switch" aria-checked="false"><span class="lab" id="swlab" data-i="sw_off">Without ConsentMesh</span><i></i></label>
   </div>
 </header>
@@ -258,7 +258,7 @@ e_note:"Real build: about a second on synthetic data. Target: under 60 s.",a_h:"
 a_t:"A staff account exported 500 customers. Plain-words alerts are drafted for each person, and the Board report starts its 72-hour clock.",
 n_h:"Next: see how the databases are handled, in 3D",n_t:"Page 2 shows the real storage places as 3D databases. Open it, then press “Explore 3D Before vs After”.",n_btn:"Open page 2: 3D database tour →",
 foot:"Sample data throughout. Times marked “real build” come from our demo on synthetic data. Guidance only: this does not make any organisation legally compliant and is not legal advice. The SMS provider in the demo is a mock.",
-lg1:"a copy of the data",lg2:"unknown destination",lg3:"governed and verified",pill_off:"Before: nobody has the map",pill_on:"After: one map, one gate",
+al_pages:"Pages",al_lang:"Language",al_ill:"Illustration of where the data sits",lg1:"a copy of the data",lg2:"unknown destination",lg3:"governed and verified",pill_off:"Before: nobody has the map",pill_on:"After: one map, one gate",
 allow:"Allow",stop:"Stop",done:"cleared",
 pur:["Orders and delivery","Analytics","Marketing texts","Marketing email"],
 grp:["Database (4 places)","Logs (2)","Exports and backups (2)","Cache (1)","Analytics (1)"],
@@ -266,33 +266,58 @@ s1b:"2–4 days",s1a:"under 60 s",s2b:"?",s2a:"10 of 10",s3b:"None",s3a:"Signed 
 srch:["users","orders","tickets","marketing_list","app.log","access.log","orders_export","users_backup","session_cache","analytics"],day:"Day",chip:"locked into the log"},
 hi:{tag:"निजता शासन साइडकार",nav1:"1 · कहानी",nav2:"2 · 3D डेटाबेस टूर",nav3:"3 · साइन इन",hint:"इसे चालू करें →",sw_off:"ConsentMesh के बिना",sw_on:"ConsentMesh के साथ",
 guid:"सिर्फ़ मार्गदर्शन। यह टूल निजता के कामों में मदद करता है; यह किसी संस्था को क़ानूनी रूप से अनुपालक नहीं बनाता और क़ानूनी सलाह नहीं है।",
-eb_off:"आज, ज़्यादातर दुकानों में",h1_off:"एक <span class=\"em\">“Accept all”</span> बटन। दस जगह डेटा। किसी को पक्का पता नहीं कहाँ।",
+eb_off:"आज, ज़्यादातर दुकानों में",h1_off:"एक <span class=\"em\">“सब स्वीकार करें”</span> बटन। दस जगह डेटा। किसी को पक्का पता नहीं कहाँ।",
 p_off:"जब ग्राहक कहता है “मेरा डेटा हटाओ”, तो डेवलपर दिनों तक डेटाबेस, कैश, लॉग और एक्सपोर्ट खंगालता है, फिर भी साबित नहीं कर पाता कि काम पूरा हुआ।",
 eb_on:"ConsentMesh चालू होने पर",h1_on:"एक स्विच। <span class=\"em\">हर जगह</span> का हिसाब, सबूत के साथ।",
 p_on:"हर मक़सद की अलग सहमति, हर जगह से डेटा सेकंडों में मिटना, बिना निजी जानकारी की साइन की हुई रसीद, और सरल भाषा में लीक अलर्ट, दुकान का कोड बदले बिना।",
 s1k:"एक ग्राहक का डेटा हटाना",s2k:"जगहें जिनके नाम पता हैं",s3k:"हुआ, इसका सबूत",
-b_t:"हम आपकी निजता को महत्व देते हैं",b_p:"आगे बढ़ने पर आप सबके लिए, हर चीज़ के लिए, हमेशा के लिए सहमत हैं।",b_btn:"Accept all",b_man:"विकल्प चुनें",
+b_t:"हम आपकी निजता को महत्व देते हैं",b_p:"आगे बढ़ने पर आप सबके लिए, हर चीज़ के लिए, हमेशा के लिए सहमत हैं।",b_btn:"सब स्वीकार करें",b_man:"विकल्प चुनें",
 b_cap:"यही पूरा सहमति-सिस्टम है। डेटा किसे गया, किसलिए, और वापस कैसे लें? किसी को नहीं पता।",
 t_h:"टिकट #4821 · “मेरा डेटा हटाओ”",t_lost:"डेवलपर का समय, सिर्फ़ एक अनुरोध पर",t_note:"उदाहरण। “2–4 दिन” हमारी समस्या के विवरण का आँकड़ा है, उद्योग का आँकड़ा नहीं।",
 c_h:"सहमति, एक-एक मक़सद की",e_h:"एक ग्राहक का डेटा मिटाएँ (नमूना: अनन्या)",e_cert:"साइन किया हुआ प्रमाणपत्र",e_cert2:"इसमें कोई निजी जानकारी नहीं। कोई भी जाँच सकता है।",replay:"फिर चलाएँ",
 e_note:"असली बिल्ड: नकली डेटा पर करीब एक सेकंड। लक्ष्य: 60 सेकंड से कम।",a_h:"⚠ सुबह 7:11 पर लीक पकड़ा गया",
 a_t:"एक स्टाफ़ अकाउंट ने 500 ग्राहकों का डेटा निकाला। हर व्यक्ति के लिए सरल भाषा में अलर्ट तैयार, और बोर्ड रिपोर्ट की 72 घंटे की घड़ी शुरू।",
-n_h:"आगे: डेटाबेस कैसे सँभाले जाते हैं, 3D में देखें",n_t:"पेज 2 असली स्टोरेज जगहों को 3D डेटाबेस के रूप में दिखाता है। खोलें, फिर “Explore 3D Before vs After” दबाएँ।",n_btn:"पेज 2 खोलें: 3D डेटाबेस टूर →",
+n_h:"आगे: डेटाबेस कैसे सँभाले जाते हैं, 3D में देखें",n_t:"पेज 2 असली स्टोरेज जगहों को 3D डेटाबेस के रूप में दिखाता है। खोलें, फिर “पहले बनाम बाद” वाला हिस्सा देखें।",n_btn:"पेज 2 खोलें: 3D डेटाबेस टूर →",
 foot:"हर जगह नमूना डेटा। “असली बिल्ड” वाले समय नकली डेटा पर हमारे डेमो से हैं। सिर्फ़ मार्गदर्शन: यह किसी संस्था को क़ानूनी रूप से अनुपालक नहीं बनाता और क़ानूनी सलाह नहीं है। डेमो का SMS प्रदाता नक़ली (mock) है।",
-lg1:"डेटा की एक प्रति",lg2:"अज्ञात ठिकाना",lg3:"नियंत्रित और सत्यापित",pill_off:"पहले: किसी के पास नक्शा नहीं",pill_on:"बाद में: एक नक्शा, एक गेट",
+al_pages:"पेज",al_lang:"भाषा",al_ill:"चित्र: डेटा कहाँ-कहाँ रखा है",lg1:"डेटा की एक प्रति",lg2:"अज्ञात ठिकाना",lg3:"नियंत्रित और सत्यापित",pill_off:"पहले: किसी के पास नक्शा नहीं",pill_on:"बाद में: एक नक्शा, एक गेट",
 allow:"अनुमति",stop:"रोकें",done:"साफ़",
 pur:["ऑर्डर और डिलीवरी","एनालिटिक्स","मार्केटिंग टेक्स्ट","मार्केटिंग ईमेल"],
 grp:["डेटाबेस (4 जगह)","लॉग (2)","एक्सपोर्ट और बैकअप (2)","कैश (1)","एनालिटिक्स (1)"],
 s1b:"2–4 दिन",s1a:"60 सेकंड से कम",s2b:"?",s2a:"10 में से 10",s3b:"कुछ नहीं",s3a:"साइन की रसीद",
-srch:["users","orders","tickets","marketing_list","app.log","access.log","orders_export","users_backup","session_cache","analytics"],day:"दिन",chip:"लॉग में दर्ज"}};
-let lang="en";
+srch:["users","orders","tickets","marketing_list","app.log","access.log","orders_export","users_backup","session_cache","analytics"],day:"दिन",chip:"लॉग में दर्ज"},
+kn:{tag:"ಗೌಪ್ಯತೆ ಆಡಳಿತ ಸೈಡ್‌ಕಾರ್",nav1:"1 · ಕಥೆ",nav2:"2 · 3D ಡೇಟಾಬೇಸ್ ಪ್ರವಾಸ",nav3:"3 · ಸೈನ್ ಇನ್",hint:"ಇದನ್ನು ಆನ್ ಮಾಡಿ →",sw_off:"ConsentMesh ಇಲ್ಲದೆ",sw_on:"ConsentMesh ಜೊತೆ",
+guid:"ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ. ಈ ಸಾಧನ ಗೌಪ್ಯತೆ ಕೆಲಸಗಳಿಗೆ ನೆರವಾಗುತ್ತದೆ; ಇದು ಯಾವುದೇ ಸಂಸ್ಥೆಯನ್ನು ಕಾನೂನುಬದ್ಧವಾಗಿ ಅನುಸರಣೆಯುಳ್ಳದ್ದನ್ನಾಗಿ ಮಾಡುವುದಿಲ್ಲ ಮತ್ತು ಇದು ಕಾನೂನು ಸಲಹೆ ಅಲ್ಲ.",
+eb_off:"ಇಂದು, ಹೆಚ್ಚಿನ ಅಂಗಡಿಗಳಲ್ಲಿ",h1_off:"ಒಂದು <span class=\"em\">“ಎಲ್ಲವನ್ನೂ ಒಪ್ಪಿಕೊಳ್ಳಿ”</span> ಬಟನ್. ಹತ್ತು ಸ್ಥಳಗಳಲ್ಲಿ ಡೇಟಾ. ಎಲ್ಲಿ ಎಂದು ಯಾರಿಗೂ ಖಚಿತವಿಲ್ಲ.",
+p_off:"ಗ್ರಾಹಕರು “ನನ್ನ ಡೇಟಾ ಅಳಿಸಿ” ಎಂದಾಗ, ಡೆವಲಪರ್ ದಿನಗಟ್ಟಲೆ ಡೇಟಾಬೇಸ್, ಕ್ಯಾಶ್, ಲಾಗ್ ಮತ್ತು ರಫ್ತುಗಳಲ್ಲಿ ಹುಡುಕುತ್ತಾರೆ, ಆದರೂ ಕೆಲಸ ಮುಗಿದಿದೆ ಎಂದು ಸಾಬೀತುಪಡಿಸಲಾಗುವುದಿಲ್ಲ.",
+eb_on:"ConsentMesh ಚಾಲೂ ಆದಾಗ",h1_on:"ಒಂದು ಸ್ವಿಚ್. <span class=\"em\">ಪ್ರತಿ ಸ್ಥಳದ</span> ಲೆಕ್ಕ, ಪುರಾವೆಯೊಂದಿಗೆ.",
+p_on:"ಪ್ರತಿ ಉದ್ದೇಶಕ್ಕೆ ಪ್ರತ್ಯೇಕ ಒಪ್ಪಿಗೆ, ಪ್ರತಿ ಸ್ಥಳದಿಂದ ಡೇಟಾ ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಅಳಿಸುವಿಕೆ, ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ಇಲ್ಲದ ಸಹಿ ಮಾಡಿದ ರಸೀದಿ, ಮತ್ತು ಸರಳ ಭಾಷೆಯಲ್ಲಿ ಸೋರಿಕೆ ಎಚ್ಚರಿಕೆ, ಅಂಗಡಿಯ ಕೋಡ್ ಬದಲಿಸದೆ.",
+s1k:"ಒಬ್ಬ ಗ್ರಾಹಕನ ಡೇಟಾ ಅಳಿಸುವುದು",s2k:"ಹೆಸರು ತಿಳಿದಿರುವ ಸ್ಥಳಗಳು",s3k:"ಆಯಿತು ಎಂಬುದರ ಪುರಾವೆ",
+b_t:"ನಾವು ನಿಮ್ಮ ಗೌಪ್ಯತೆಗೆ ಮಹತ್ವ ನೀಡುತ್ತೇವೆ",b_p:"ಮುಂದುವರಿದರೆ ನೀವು ಎಲ್ಲರಿಗಾಗಿ, ಎಲ್ಲದಕ್ಕೂ, ಶಾಶ್ವತವಾಗಿ ಒಪ್ಪುತ್ತೀರಿ.",b_btn:"ಎಲ್ಲವನ್ನೂ ಒಪ್ಪಿಕೊಳ್ಳಿ",b_man:"ಆಯ್ಕೆ ಮಾಡಿ",
+b_cap:"ಇದೇ ಪೂರ್ಣ ಒಪ್ಪಿಗೆ ವ್ಯವಸ್ಥೆ. ಡೇಟಾ ಯಾರಿಗೆ ಹೋಯಿತು, ಏಕೆ, ಮತ್ತು ಹಿಂಪಡೆಯುವುದು ಹೇಗೆ? ಯಾರಿಗೂ ತಿಳಿದಿಲ್ಲ.",
+t_h:"ಟಿಕೆಟ್ #4821 · “ನನ್ನ ಡೇಟಾ ಅಳಿಸಿ”",t_lost:"ಡೆವಲಪರ್ ಸಮಯ, ಕೇವಲ ಒಂದು ವಿನಂತಿಗೆ",t_note:"ಉದಾಹರಣೆ. “2–4 ದಿನ” ನಮ್ಮ ಸಮಸ್ಯೆ ವಿವರಣೆಯ ಅಂಕಿ, ಉದ್ಯಮದ ಅಂಕಿ ಅಲ್ಲ.",
+c_h:"ಒಪ್ಪಿಗೆ, ಒಂದೊಂದು ಉದ್ದೇಶಕ್ಕೆ",e_h:"ಒಬ್ಬ ಗ್ರಾಹಕನ ಡೇಟಾ ಅಳಿಸಿ (ಮಾದರಿ: ಅನನ್ಯಾ)",e_cert:"ಸಹಿ ಮಾಡಿದ ಪ್ರಮಾಣಪತ್ರ",e_cert2:"ಇದರಲ್ಲಿ ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ಇಲ್ಲ. ಯಾರಾದರೂ ಪರಿಶೀಲಿಸಬಹುದು.",replay:"ಮತ್ತೆ ಓಡಿಸಿ",
+e_note:"ನಿಜವಾದ ಬಿಲ್ಡ್: ಕೃತಕ ಡೇಟಾದಲ್ಲಿ ಸುಮಾರು ಒಂದು ಸೆಕೆಂಡ್. ಗುರಿ: 60 ಸೆಕೆಂಡಿಗಿಂತ ಕಡಿಮೆ.",a_h:"⚠ ಬೆಳಿಗ್ಗೆ 7:11 ಕ್ಕೆ ಸೋರಿಕೆ ಪತ್ತೆ",
+a_t:"ಒಂದು ಸಿಬ್ಬಂದಿ ಖಾತೆ 500 ಗ್ರಾಹಕರ ಡೇಟಾ ರಫ್ತು ಮಾಡಿತು. ಪ್ರತಿ ವ್ಯಕ್ತಿಗೆ ಸರಳ ಭಾಷೆಯ ಎಚ್ಚರಿಕೆ ಸಿದ್ಧ, ಮತ್ತು ಮಂಡಳಿ ವರದಿಯ 72 ಗಂಟೆಗಳ ಗಡಿಯಾರ ಶುರು.",
+n_h:"ಮುಂದೆ: ಡೇಟಾಬೇಸ್‌ಗಳನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ ಎಂದು 3D ಯಲ್ಲಿ ನೋಡಿ",n_t:"ಪುಟ 2 ನಿಜವಾದ ಸಂಗ್ರಹ ಸ್ಥಳಗಳನ್ನು 3D ಡೇಟಾಬೇಸ್‌ಗಳಾಗಿ ತೋರಿಸುತ್ತದೆ. ತೆರೆಯಿರಿ, ನಂತರ “ಮೊದಲು ಮತ್ತು ನಂತರ” ಭಾಗ ನೋಡಿ.",n_btn:"ಪುಟ 2 ತೆರೆಯಿರಿ: 3D ಡೇಟಾಬೇಸ್ ಪ್ರವಾಸ →",
+foot:"ಎಲ್ಲೆಡೆ ಮಾದರಿ ಡೇಟಾ. “ನಿಜವಾದ ಬಿಲ್ಡ್” ಸಮಯಗಳು ಕೃತಕ ಡೇಟಾದ ಮೇಲಿನ ನಮ್ಮ ಡೆಮೊದಿಂದ. ಮಾರ್ಗದರ್ಶನ ಮಾತ್ರ: ಇದು ಯಾವುದೇ ಸಂಸ್ಥೆಯನ್ನು ಕಾನೂನುಬದ್ಧವಾಗಿ ಅನುಸರಣೆಯುಳ್ಳದ್ದನ್ನಾಗಿ ಮಾಡುವುದಿಲ್ಲ ಮತ್ತು ಕಾನೂನು ಸಲಹೆ ಅಲ್ಲ. ಡೆಮೊದಲ್ಲಿರುವ SMS ಪೂರೈಕೆದಾರ ನಕಲಿ (mock).",
+al_pages:"ಪುಟಗಳು",al_lang:"ಭಾಷೆ",al_ill:"ಚಿತ್ರ: ಡೇಟಾ ಎಲ್ಲೆಲ್ಲಿ ಇದೆ",
+lg1:"ಡೇಟಾದ ಒಂದು ನಕಲು",lg2:"ಗೊತ್ತಿಲ್ಲದ ಗಮ್ಯ",lg3:"ನಿಯಂತ್ರಿತ ಮತ್ತು ಪರಿಶೀಲಿತ",pill_off:"ಮೊದಲು: ಯಾರ ಬಳಿಯೂ ನಕ್ಷೆ ಇಲ್ಲ",pill_on:"ನಂತರ: ಒಂದು ನಕ್ಷೆ, ಒಂದು ಗೇಟ್",
+allow:"ಅನುಮತಿ",stop:"ನಿಲ್ಲಿಸಿ",done:"ಸ್ವಚ್ಛ",
+pur:["ಆರ್ಡರ್ ಮತ್ತು ವಿತರಣೆ","ವಿಶ್ಲೇಷಣೆ","ಮಾರ್ಕೆಟಿಂಗ್ ಸಂದೇಶ","ಮಾರ್ಕೆಟಿಂಗ್ ಇಮೇಲ್"],
+grp:["ಡೇಟಾಬೇಸ್ (4 ಸ್ಥಳ)","ಲಾಗ್ (2)","ರಫ್ತು ಮತ್ತು ಬ್ಯಾಕಪ್ (2)","ಕ್ಯಾಶ್ (1)","ವಿಶ್ಲೇಷಣೆ (1)"],
+s1b:"2–4 ದಿನ",s1a:"60 ಸೆಕೆಂಡಿಗಿಂತ ಕಡಿಮೆ",s2b:"?",s2a:"10 ರಲ್ಲಿ 10",s3b:"ಯಾವುದೂ ಇಲ್ಲ",s3a:"ಸಹಿ ಮಾಡಿದ ರಸೀದಿ",
+srch:["users","orders","tickets","marketing_list","app.log","access.log","orders_export","users_backup","session_cache","analytics"],day:"ದಿನ",chip:"ಲಾಗ್‌ನಲ್ಲಿ ದಾಖಲು"}};
+let lang="en";try{const v=localStorage.getItem("cm_lang");if(v&&T[v])lang=v}catch(e){}
 const $=id=>document.getElementById(id);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let on=false,target=0,shock=0,liveHooks=null;
 function applyLang(){
   document.documentElement.lang=lang;
   document.querySelectorAll("[data-i]").forEach(el=>{const v=T[lang][el.dataset.i];if(v===undefined)return;if(el.hasAttribute("data-html"))el.innerHTML=v;else el.textContent=v});
-  $("lang").textContent=lang==="en"?"हिन्दी":"English";
+  try{localStorage.setItem("cm_lang",lang)}catch(e){}
+  document.querySelectorAll("#langg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.l===lang)));
+  const tt=T[lang],lbl=(sel,k)=>{const e=document.querySelector(sel);if(e&&tt[k])e.setAttribute("aria-label",tt[k])};
+  lbl("nav.steps","al_pages");lbl("#langg","al_lang");lbl("#stage","al_ill");
   $("swlab").textContent=T[lang][on?"sw_on":"sw_off"];
   $("pilltxt").textContent=T[lang][on?"pill_on":"pill_off"];
   buildSearch();buildPurposes();buildErase();setStats(false);
@@ -317,10 +342,11 @@ function setOn(v){
   }
 }
 sw.addEventListener("change",()=>setOn(sw.checked));
-$("lang").onclick=()=>{lang=lang==="en"?"hi":"en";applyLang()};
+document.querySelectorAll("#langg button").forEach(b=>b.addEventListener("click",()=>{lang=b.dataset.l;applyLang()}));
+const LANGS=["en","hi","kn"];
 addEventListener("keydown",e=>{
   if(e.target.tagName==="INPUT"||e.target.tagName==="BUTTON"||e.target.tagName==="A")return;
-  if(e.code==="Space"){e.preventDefault();setOn(!on)}else if(e.key==="l"||e.key==="L"){lang=lang==="en"?"hi":"en";applyLang()}
+  if(e.code==="Space"){e.preventDefault();setOn(!on)}else if(e.key==="l"||e.key==="L"){lang=LANGS[(LANGS.indexOf(lang)+1)%3];applyLang()}
 });
 function setStats(animate){
   const t=T[lang],vals=on?[t.s1a,t.s2a,t.s3a]:[t.s1b,t.s2b,t.s3b];
