@@ -10,3 +10,4 @@ __pycache__/
 
 node_modules/
 governance/dashboard-src/node_modules/
+governance/dashboard-src/dist-pages/

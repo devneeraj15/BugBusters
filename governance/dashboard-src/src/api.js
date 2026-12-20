@@ -1,6 +1,7 @@
 // All data comes from the contract endpoints in docs/PLAN.md. With ?fixtures=1 it reads sample JSON instead.
 export const USER = "user_402";
-export const FIXTURES = new URLSearchParams(location.search).has("fixtures");
+export const FIXTURES = import.meta.env.VITE_STATIC_MODE === "1" || new URLSearchParams(location.search).has("fixtures");
+export const fixtureUrl = name => (import.meta.env.BASE_URL || "/gov/").replace(/\/?$/, "/") + "fixtures/" + name;
 export const GUIDANCE = "Guidance only. This tool helps with privacy tasks; it does not make any organisation legally compliant and is not legal advice.";
 
 const FIXTURE_FILES = [
@@ -28,7 +29,7 @@ export async function api(path, opts) {
     if (clean === "/gov/api/pubkey") return { algorithm: "Ed25519", fingerprint: "fixture-demo-key", public_key_b64: "" };
     const hit = FIXTURE_FILES.find(([re]) => re.test(clean));
     if (!hit) throw new Error("No sample data for " + path);
-    return (await fetch("/gov/fixtures/" + hit[1] + ".json")).json();
+    return (await fetch(fixtureUrl(hit[1] + ".json"))).json();
   }
   const r = await fetch(path, opts);
   const data = await r.json().catch(() => ({}));

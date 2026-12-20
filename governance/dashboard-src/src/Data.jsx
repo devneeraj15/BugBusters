@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { FIXTURES, USER, api, getActiveUser, getVerifiedBy, post } from "./api.js";
+import { FIXTURES, USER, api, fixtureUrl, getActiveUser, getVerifiedBy, post } from "./api.js";
 import LineageMap, { Legend, nodeState } from "./LineageMap.jsx";
 import BeforeAfterDiorama3D from "./components/BeforeAfterDiorama3D.jsx";
 import { ACTION_LABELS, SINKS, niceTime, placeLabel, sinkOf, sortBySink } from "./labels.js";
@@ -572,7 +572,7 @@ export default function Data({ session }) {
                     <div className="row">
                       <a
                         className="btn small"
-                        href={"/gov/api/certificates/" + r.cert_id + ".html"}
+                        href={FIXTURES ? fixtureUrl("certificate.json") : "/gov/api/certificates/" + r.cert_id + ".html"}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
