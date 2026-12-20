@@ -5,7 +5,8 @@
 (function () {
   "use strict";
 
-  var DEFAULT_API = "http://127.0.0.1:8000";
+  var LOCAL_API = "http://127.0.0.1:8000";
+  var CLOUD_API = "https://consentmesh-app-production.up.railway.app";
 
   function sanitizeBase(raw) {
     if (!raw || typeof raw !== "string") return "";
@@ -27,10 +28,11 @@
     if (location.protocol === "http:" || location.protocol === "https:") {
       if (location.pathname.indexOf("/story") === 0) return location.origin;
       if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
-        if (location.port === "8000") return location.origin;
+        return location.port === "8000" ? location.origin : LOCAL_API;
       }
+      return CLOUD_API;
     }
-    return DEFAULT_API;
+    return LOCAL_API;
   }
 
   var state = {
@@ -64,7 +66,9 @@
     } catch (_) { /* ignore */ }
 
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 800) : null;
+    var isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(candidate);
+    var timeoutMs = isLocal ? 800 : 3500;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
     try {
       var r = await fetch(candidate + "/api/health", {
         method: "GET",

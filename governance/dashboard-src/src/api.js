@@ -1,10 +1,15 @@
 // All data comes from the contract endpoints in docs/PLAN.md. With ?fixtures=1 it reads sample JSON instead.
 import { simApi, simRaw } from "./staticSim.js";
 export const USER = "user_402";
+const DEFAULT_CLOUD_API = "https://consentmesh-app-production.up.railway.app";
 const qp = new URLSearchParams(location.search);
 const rawApi = (qp.get("api") || "").trim().replace(/\/+$/, "");
-export const API_BASE = /^https?:\/\/[^/\s]+/i.test(rawApi) ? rawApi : "";
-export const FIXTURES = qp.has("fixtures")
+const explicitApi = /^https?:\/\/[^/\s]+/i.test(rawApi) ? rawApi : "";
+const forceStatic = qp.has("fixtures") || qp.get("static") === "1";
+export const API_BASE = forceStatic
+  ? ""
+  : explicitApi || (import.meta.env.VITE_STATIC_MODE === "1" ? DEFAULT_CLOUD_API : "");
+export const FIXTURES = forceStatic
   ? true
   : API_BASE
     ? false
@@ -14,7 +19,9 @@ export const STORY_URL = (() => {
   const base = import.meta.env.VITE_STATIC_MODE === "1"
     ? (import.meta.env.BASE_URL || "/")
     : "/story/";
-  return API_BASE ? base + "?api=" + encodeURIComponent(API_BASE) : base;
+  if (explicitApi) return base + "?api=" + encodeURIComponent(explicitApi);
+  if (forceStatic) return base + "?static=1";
+  return base;
 })();
 export const fixtureUrl = name => (import.meta.env.BASE_URL || "/gov/").replace(/\/?$/, "/") + "fixtures/" + name;
 export const GUIDANCE = "Guidance only. This tool helps with privacy tasks; it does not make any organisation legally compliant and is not legal advice.";
