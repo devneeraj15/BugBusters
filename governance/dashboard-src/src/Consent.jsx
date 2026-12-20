@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { FIXTURES, USER, api, getActiveUser, getVerifiedBy, post } from "./api.js";
+import { FIXTURES, USER, api, getActiveUser, getVerifiedBy, post, rawFetch } from "./api.js";
 import { useT } from "./i18n.js";
 import { blockReason, eventLabel, fieldLabel, niceTime, PURPOSES } from "./labels.js";
 import { Badge, Card, Details, HashPill, Icon, Notice, Spinner, Table, Tile, ToggleSwitch } from "./ui.jsx";
@@ -94,7 +94,7 @@ export default function Consent({ session }) {
     setTesting(true);
     setSmsResult(null);
     try {
-      const r = await fetch("/api/marketing/send/" + activeUser, { method: "POST" });
+      const r = await rawFetch("/api/marketing/send/" + activeUser, { method: "POST" });
       const b = await r.json().catch(() => ({}));
       if (r.ok) {
         const text = "HTTP 200 Allowed · Delivery permitted (" + (b.status || "sent") + ")";
@@ -207,8 +207,8 @@ export default function Consent({ session }) {
                   <button
                     type="button"
                     className="btn small"
-                    disabled={testing || FIXTURES}
-                    title={FIXTURES ? "Live governed runtime required to send test requests" : "Send live request to test enforcement"}
+                    disabled={testing}
+                    title={FIXTURES ? "Runs against the in-browser sample server" : "Send live request to test enforcement"}
                     onClick={tryIt}
                   >
                     {testing ? <Spinner /> : null}

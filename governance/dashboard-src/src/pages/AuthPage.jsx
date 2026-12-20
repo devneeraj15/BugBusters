@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FIXTURES, GUIDANCE, api } from "../api.js";
 import { DEMO_OTP, DEMO_PIN, SYNTHETIC_SUBJECTS, setSession, verifyDemoCode } from "../auth.js";
 import { Badge, HashPill, Icon, Notice } from "../ui.jsx";
+import InfoSections from "./InfoSections.jsx";
 
 export default function AuthPage({ onAuthenticated, onBack, nextTab = "consent" }) {
   const [role, setRole] = useState("principal");
@@ -69,11 +70,12 @@ export default function AuthPage({ onAuthenticated, onBack, nextTab = "consent" 
   };
 
   return (
+    <>
     <div className="auth-shell">
       <aside className="auth-dossier" aria-label="System trust telemetry">
         <div>
           <button type="button" className="auth-back-link" onClick={onBack}>
-            <Icon name="arrowLeft" size={14} /> Back to Overview
+            <Icon name="arrowLeft" size={14} /> Back to the 3D tour
           </button>
 
           <div className="auth-dossier-brand">
@@ -97,7 +99,7 @@ export default function AuthPage({ onAuthenticated, onBack, nextTab = "consent" 
               <span className="mono" style={{ fontSize: 11.5, letterSpacing: "0.05em", textTransform: "uppercase" }}>
                 Live Runtime Telemetry
               </span>
-              <Badge tone={FIXTURES ? "warn" : "ok"}>{FIXTURES ? "Fixtures" : "Local Offline"}</Badge>
+              <Badge tone={FIXTURES ? "warn" : "ok"}>{FIXTURES ? "Sample data" : "Local Offline"}</Badge>
             </div>
             <div className="telemetry-row">
               <span className="muted">Audit Hash Chain</span>
@@ -275,5 +277,7 @@ export default function AuthPage({ onAuthenticated, onBack, nextTab = "consent" 
         </div>
       </main>
     </div>
+    <InfoSections onQuickDemo={quickEnter} />
+    </>
   );
 }

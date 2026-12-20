@@ -314,6 +314,10 @@ h1, h2, h3, h4, p { margin: 0; }
   transition: background 0.15s ease, color 0.15s ease;
 }
 .landing-links button:hover { background: var(--bg-deep); color: var(--ink); }
+.landing-links a { color: var(--cobalt); font-size: 13px; font-weight: 500; padding: 6px 11px; border-radius: 7px; text-decoration: none; }
+.landing-links a:hover { background: var(--cobalt-bg); }
+.landing-links .step-on { background: var(--cobalt-bg); color: var(--cobalt); font-weight: 700; cursor: default; }
+.landing-links .muted-step { color: var(--muted); font-size: 13px; padding: 6px 11px; }
 .landing-nav-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
 .hero { padding: 56px 24px 36px; }

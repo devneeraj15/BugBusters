@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { api, FIXTURES } from "./api.js";
+import { api } from "./api.js";
 import { Badge, Card, Notice, Spinner, Tile } from "./ui.jsx";
 
 const STATUS = { built: ["ok", "Built"], partial: ["warn", "Partly built"], gap: ["bad", "Gap"], not_applicable: ["neutral", "Does not apply"] };
@@ -46,9 +46,9 @@ export default function Readiness() {
         </ol>
         <div className="row tight">
           <label htmlFor="asof">Check how ready we are on</label>
-          <input id="asof" type="date" value={asOf || d.as_of} disabled={FIXTURES} onChange={e => e.target.value && pick(e.target.value)} />
-          <button className="btn ghost small" disabled={FIXTURES} onClick={() => pick(d.deadline)}>Jump to {pretty(d.deadline)}</button>
-          <button className="btn ghost small" disabled={FIXTURES || !asOf} onClick={() => pick("")}>Back to today</button>
+          <input id="asof" type="date" value={asOf || d.as_of} onChange={e => e.target.value && pick(e.target.value)} />
+          <button className="btn ghost small" onClick={() => pick(d.deadline)}>Jump to {pretty(d.deadline)}</button>
+          <button className="btn ghost small" disabled={!asOf} onClick={() => pick("")}>Back to today</button>
         </div>
         <p className="muted">{d.date_note}</p>
       </Card>
@@ -82,7 +82,6 @@ export default function Readiness() {
         })}
       </div>
       <p className="muted">{d.not_covered} Source: {d.source}</p>
-      {FIXTURES && <Notice>You are looking at sample data. The date picker needs the live server.</Notice>}
     </div>
   );
 }

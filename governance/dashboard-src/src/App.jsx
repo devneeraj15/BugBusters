@@ -221,7 +221,7 @@ export default function App() {
             </div>
             <div className="status-dot">
               <span className={"dot" + (FIXTURES ? " warn" : "")} />
-              <span>{FIXTURES ? "Sample Fixtures" : "Live Runtime"}</span>
+              <span>{FIXTURES ? "Sample data (in browser)" : "Live Runtime"}</span>
             </div>
           </div>
         </aside>
@@ -264,7 +264,7 @@ export default function App() {
 
           <div className="guidance-strip" role="note">
             <Icon name="info" size={14} />
-            <span>{GUIDANCE}{FIXTURES ? " (Sample fixture dataset active.)" : ""}</span>
+            <span>{GUIDANCE}{FIXTURES ? " (Sample data: a synthetic server runs in your browser; nothing leaves this tab.)" : ""}</span>
           </div>
 
           <main id="main" className="content" role="tabpanel">

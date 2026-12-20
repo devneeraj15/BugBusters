@@ -72,9 +72,9 @@ function LockedStore({ st, onAdvance, onReset, onPurge, fixtures, msg }) {
         />
       )}
       <div className="row tight" style={{ marginTop: 12 }}>
-        <button type="button" className="btn small" disabled={fixtures} onClick={onPurge}>Run deletion check now</button>
-        <button type="button" className="btn small" disabled={fixtures} onClick={onAdvance}>Demo: advance clock +400 days</button>
-        <button type="button" className="btn small" disabled={fixtures} onClick={onReset}>Demo: reset clock</button>
+        <button type="button" className="btn small" onClick={onPurge}>Run deletion check now</button>
+        <button type="button" className="btn small" onClick={onAdvance}>Demo: advance clock +400 days</button>
+        <button type="button" className="btn small" onClick={onReset}>Demo: reset clock</button>
       </div>
       {msg && <p role="status" className="muted" style={{ marginTop: 8, fontSize: 12.5 }}>{msg}</p>}
     </Card>
@@ -416,7 +416,6 @@ export default function Data({ session }) {
                 type="checkbox"
                 checked={holdSt.rule_8_3.override === "on"}
                 onChange={e => toggle83(e.target.checked)}
-                disabled={FIXTURES}
               />
               <span>
                 Demo control: apply <strong>DPDP Rule 8(3)</strong> now, as it applies from {holdSt.rule_8_3.effective_from} (seal transaction details for 1 year instead of deleting immediately)
@@ -427,7 +426,6 @@ export default function Data({ session }) {
                 type="checkbox"
                 checked={outage}
                 onChange={e => toggleOutage(e.target.checked)}
-                disabled={FIXTURES}
               />
               <span>
                 Demo control: simulate a <strong>503 outage</strong> on the mock SMS provider (to demonstrate retry queue handling)
@@ -440,7 +438,7 @@ export default function Data({ session }) {
           <button
             type="button"
             className="btn danger"
-            disabled={done || working || FIXTURES}
+            disabled={done || working}
             onClick={startReview}
           >
             {working ? <><Spinner /> Erasing…</> : done ? "Already Erased" : <><Icon name="trash" size={14} /> Erase {activeUser}&apos;s Data</>}

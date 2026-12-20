@@ -1,4 +1,5 @@
 // All data comes from the contract endpoints in docs/PLAN.md. With ?fixtures=1 it reads sample JSON instead.
+import { simApi, simRaw } from "./staticSim.js";
 export const USER = "user_402";
 export const FIXTURES = import.meta.env.VITE_STATIC_MODE === "1" || new URLSearchParams(location.search).has("fixtures");
 export const fixtureUrl = name => (import.meta.env.BASE_URL || "/gov/").replace(/\/?$/, "/") + "fixtures/" + name;
@@ -23,7 +24,8 @@ export const getVerifiedBy = session => (session && session.verifiedBy) || "demo
 
 export async function api(path, opts) {
   if (FIXTURES) {
-    if (opts && opts.method === "POST") throw new Error("Actions need the live server (this is sample data).");
+    const simmed = await simApi(path, opts, fixtureUrl);
+    if (simmed !== null) return simmed;
     const clean = path.split("?")[0];
     if (clean === "/gov/api/health") return { ok: true, guidance: GUIDANCE };
     if (clean === "/gov/api/pubkey") return { algorithm: "Ed25519", fingerprint: "fixture-demo-key", public_key_b64: "" };
@@ -41,3 +43,6 @@ export async function api(path, opts) {
   return data;
 }
 export const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// Direct calls to the shop server (SMS send test, sandbox export). In sample mode they run in the browser.
+export const rawFetch = (url, opts) => (FIXTURES ? simRaw(url, opts, fixtureUrl) : fetch(url, opts));
