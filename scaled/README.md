@@ -11,7 +11,7 @@ browser -> cdn (nginx cache, :8080) -> lb (nginx, round robin) -> api1 | api2 | 
 |---|---|---|
 | 3 API servers | The same rules as the demo: no consent means blocked, every change in a hash-chained log | New code, not the submitted build |
 | Load balancer | nginx, round robin, skips a dead server | Real |
-| CDN | nginx cache serving the React dashboard build | A local stand-in, not a real CDN |
+| CDN | nginx in front of everything: serves a small status page (`web/`) with cache headers and passes API calls through | A local stand-in, not a real CDN |
 | Kafka | One broker (KRaft). Erasure requests are queued; a worker erases in one transaction; the API answers 202 | Real Kafka, one node |
 | Postgres | One instance holding the shop data, consent log and erasure requests | One node, no replicas |
 | Data | 50,000 synthetic customers, about 106,000 orders (`data/generate_dataset.py`) | Synthetic, seeded, no real people |
@@ -29,7 +29,7 @@ bash scripts/check.sh
 
 It starts the stack if needed, loads the data once, and prints PASS or FAIL for 14 checks: containers, load balancer rotation, consent gate, log chain, Kafka erasure, failover with one server stopped, and the CDN stand-in. It ends with `ALL CHECKS PASSED`. Each run erases two random synthetic people, so it can be run again and again.
 
-To look around by hand afterwards: dashboard <http://localhost:8080/gov/>, health <http://localhost:8080/health> (refresh and watch `x-served-by` change). Stop everything with `docker compose stop` (data is kept) or `docker compose down -v` (wipes the data too).
+To look around by hand afterwards open <http://localhost:8080/>. The page shows which server answered, lets you allow, stop and try a send for a customer, erase a person through Kafka and see the record change, and check the log. (The full single-server dashboard is a separate app on port 8000; its lineage, readiness and incident screens need endpoints this stack does not have.) Stop everything with `docker compose stop` (data is kept) or `docker compose down -v` (wipes the data too).
 
 ## Run it step by step
 
@@ -55,9 +55,9 @@ To look around by hand afterwards: dashboard <http://localhost:8080/gov/>, healt
 - Consent gate: withdrawn consent returns 403 and the blocked attempt is in the log; the log chain verified OK after 5 entries from three different servers.
 - Erasure: the request returned 202, the worker finished it through Kafka within 3 seconds, the person's name, email, phone and address became `[erased]`, their 6 orders kept the amounts (sum 6,094) and lost the delivery phone and address, and a second request returned 409.
 - Failover: with one API server stopped, every request still returned 200 (a request that lands on the dead server takes about 1 extra second until nginx marks it down); the server rejoined the rotation after restart.
-- CDN stand-in: the React dashboard page and its assets are served on :8080 with a one-hour cache header.
+- CDN stand-in: the status page is served on :8080 and its static files carry a one-hour cache header. The page was also clicked through in a browser: 9 requests spread 3/3/3 over the servers, a blocked send and an allowed send, an erasure through Kafka with the record changing to [erased], a refused second erasure, and a log check.
 
-Two problems found and fixed while testing: nginx kept a separate round-robin counter per worker process, so nearly all requests went to the first server (fixed with a shared-memory `zone`); and the first request after a server died returned 504 (fixed with a 1-second connect timeout and retry on the next server).
+Three problems found and fixed while testing: nginx kept a separate round-robin counter per worker process, so nearly all requests went to the first server (fixed with a shared-memory `zone`); and the first request after a server died returned 504 (fixed with a 1-second connect timeout and retry on the next server); and after stopping and starting the whole stack, Docker gave containers new addresses while nginx looks names up only once, so one server silently stopped getting traffic (fixed by giving the servers fixed addresses on their own network).
 
 ## Not tested / known gaps
 

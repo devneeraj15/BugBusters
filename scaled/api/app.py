@@ -97,6 +97,17 @@ def status(rid: str):
     return {"request_id": rid, "status": row[0], "handled_by": row[1], "details": row[2]}
 
 
+@app.get("/api/customer/{cid}")
+def customer(cid: str):
+    """Synthetic demo data only: shows a record so an erasure is visible."""
+    with db() as c:
+        row = c.execute("SELECT name, email, phone, address FROM customers WHERE id=%s", (cid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "unknown customer")
+        o = c.execute("SELECT count(*), coalesce(sum(amount),0), count(*) FILTER (WHERE delivery_phone <> '[erased]') FROM orders WHERE customer_id=%s", (cid,)).fetchone()
+    return {"id": cid, "name": row[0], "email": row[1], "phone": row[2], "address": row[3], "orders": o[0], "order_total": int(o[1]), "orders_with_details": o[2]}
+
+
 @app.get("/api/ledger/verify")
 def verify():
     with db() as c:

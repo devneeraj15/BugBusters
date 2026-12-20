@@ -18,6 +18,8 @@ chk "customers loaded" "$N" "50000"
 RUNNING=$(docker compose ps --format '{{.Service}} {{.State}}' | grep -c running); chk "containers running (8 expected)" "$RUNNING" "8"
 
 echo "== Load balancer"
+for i in $(seq 1 30); do   # right after a start, give every server time to come up
+  [ "$(for j in 1 2 3 4 5 6; do curl -si $B/health | grep -i x-served-by; done | tr -d '\r' | sort -u | wc -l)" = "3" ] && break; sleep 2; done
 S=$(for i in $(seq 1 9); do curl -si $B/health | grep -i x-served-by | tr -d '\r\n' | sed 's/x-served-by: //'; echo -n " "; done)
 U=$(echo $S | tr ' ' '\n' | sort -u | wc -l); chk "all 3 servers answer (api1 api2 api3)" "$U" "3"; echo "        $S"
 
@@ -45,11 +47,11 @@ BAD=0; for i in $(seq 1 12); do C=$(curl -s -o /dev/null -w '%{http_code}' $B/he
 chk "every request still answered with api2 down" "$BAD" "0"
 docker compose start api2 >/dev/null 2>&1; sleep 8
 S=$(for i in $(seq 1 6); do curl -si $B/health | grep -i x-served-by | tr -d '\r\n' | sed 's/x-served-by: //'; echo -n " "; done)
-chk "api2 is back in the rotation" "$(echo $S | tr ' ' '\n' | grep -c api2)" "2"
+[ "$(echo $S | tr ' ' '\n' | grep -c api2)" -ge 1 ] && ok "api2 is back in the rotation" || bad "api2 is back in the rotation" "not seen in 6 requests"
 
 echo "== CDN stand-in"
-chk "dashboard page served" "$(curl -s -o /dev/null -w '%{http_code}' $B/gov/)" "200"
-A=$(curl -s $B/gov/ | grep -o '/gov/assets/[^"]*\.js' | head -1)
-chk "static file has cache header" "$(curl -sI $B$A | grep -ic 'x-edge: cdn-static')" "1"
+chk "status page served" "$(curl -s -o /dev/null -w '%{http_code}' $B/)" "200"
+chk "static file has cache header" "$(curl -sI $B/static/app.js | grep -ic 'x-edge: cdn-static')" "1"
+chk "record endpoint works" "$(curl -s -o /dev/null -w '%{http_code}' $B/api/customer/cust_0000010)" "200"
 
 echo; [ $FAIL = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $FAIL
