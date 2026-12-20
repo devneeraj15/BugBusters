@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FIXTURES, GUIDANCE, USER, api, getActiveUser } from "./api.js";
+import { FIXTURES, GUIDANCE, STORY_URL, USER, api, getActiveUser } from "./api.js";
 import { clearSession, getSession, setSession } from "./auth.js";
 import { LangContext, STR } from "./i18n.js";
 import { Icon, Badge } from "./ui.jsx";
@@ -202,6 +202,9 @@ export default function App() {
           <div className="side-spacer" />
 
           <div className="side-foot-links">
+            <a className="side-link" href={STORY_URL}>
+              <Icon name="arrowLeft" size={14} /> 1 · The Story
+            </a>
             <button type="button" className="side-link" onClick={() => navigate("/")}>
               <Icon name="globe" size={14} /> Overview &amp; 3D Landing
             </button>
@@ -221,7 +224,7 @@ export default function App() {
             </div>
             <div className="status-dot">
               <span className={"dot" + (FIXTURES ? " warn" : "")} />
-              <span>{FIXTURES ? "Sample data (in browser)" : "Live Runtime"}</span>
+              <span>{FIXTURES ? "Static Demo Mode" : "Live Backend"}</span>
             </div>
           </div>
         </aside>

@@ -1,5 +1,6 @@
 """Runtime server hooks: GovernedH(app.H), q/log wrappers, thread-local context. Owner: P1."""
 import hashlib
+import json
 import os
 import re
 import threading
@@ -155,6 +156,19 @@ def make_governed_handler(
     )
 
     class GovernedH(app_module.H):
+        def out(self, code, obj) -> None:
+            cors = cors_headers_for(self.headers.get("Origin"))
+            if not cors:
+                super().out(code, obj)
+                return
+            b = json.dumps(obj, indent=1).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            for k, v in cors.items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(b)
+
         def _actor(self) -> str:
             return (self.headers.get("X-Actor") or "").strip() or "unknown"
 

@@ -1,10 +1,7 @@
-import React from "react";
-import { FIXTURES, GUIDANCE } from "../api.js";
+import React, { useEffect, useState } from "react";
+import { FIXTURES, GUIDANCE, STORY_URL, USER, api } from "../api.js";
 import { Badge, Icon } from "../ui.jsx";
 import BeforeAfterDiorama3D from "../components/BeforeAfterDiorama3D.jsx";
-
-// Page 1 (the story) lives at the site root on GitHub Pages; the local server has no page 1.
-const STORY_URL = import.meta.env.VITE_STATIC_MODE === "1" ? import.meta.env.BASE_URL : null;
 
 const LANGS = [
   ["en", "EN"],
@@ -13,8 +10,22 @@ const LANGS = [
 ];
 
 export default function LandingPage({ lang, setLang, session, onNavigate, onQuickDemo }) {
+  const [liveSummary, setLiveSummary] = useState(null);
+
+  // Hydrate the 3D diorama with live lineage counts (falls back quietly if unavailable).
+  useEffect(() => {
+    let alive = true;
+    const uid = (session && session.subjectId) || USER;
+    api("/gov/api/lineage/" + uid)
+      .then(d => {
+        if (alive && d && Array.isArray(d.summary)) setLiveSummary(d.summary);
+      })
+      .catch(() => { /* static fallback remains intact */ });
+    return () => { alive = false; };
+  }, [session && session.subjectId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Deep link: /gov/#3d (or #diorama-3d) opens the landing page already scrolled to the 3D section.
-  React.useEffect(() => {
+  useEffect(() => {
     if (!/^#(3d|diorama-3d)$/.test(location.hash)) return;
     const t = setTimeout(() => document.getElementById("diorama-3d")?.scrollIntoView({ block: "start" }), 400);
     return () => clearTimeout(t);
@@ -33,7 +44,7 @@ export default function LandingPage({ lang, setLang, session, onNavigate, onQuic
           </button>
 
           <nav className="landing-links" aria-label="Pages">
-            {STORY_URL ? <a href={STORY_URL}>1 · The story</a> : <span className="muted-step">1 · The story</span>}
+            <a href={STORY_URL}>1 · The story</a>
             <button type="button" className="step-on" aria-current="page">2 · 3D database tour</button>
             <button type="button" onClick={() => onNavigate("/auth")}>3 · Sign in</button>
           </nav>
@@ -86,6 +97,7 @@ export default function LandingPage({ lang, setLang, session, onNavigate, onQuic
           </div>
           <BeforeAfterDiorama3D
             initialMode="before"
+            liveSummary={liveSummary}
             onTryLiveAction={() => onNavigate(session ? "/app/data" : "/auth?next=data")}
           />
         </section>

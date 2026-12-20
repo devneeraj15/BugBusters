@@ -1,7 +1,21 @@
 // All data comes from the contract endpoints in docs/PLAN.md. With ?fixtures=1 it reads sample JSON instead.
 import { simApi, simRaw } from "./staticSim.js";
 export const USER = "user_402";
-export const FIXTURES = import.meta.env.VITE_STATIC_MODE === "1" || new URLSearchParams(location.search).has("fixtures");
+const qp = new URLSearchParams(location.search);
+const rawApi = (qp.get("api") || "").trim().replace(/\/+$/, "");
+export const API_BASE = /^https?:\/\/[^/\s]+/i.test(rawApi) ? rawApi : "";
+export const FIXTURES = qp.has("fixtures")
+  ? true
+  : API_BASE
+    ? false
+    : import.meta.env.VITE_STATIC_MODE === "1";
+export const assetUrl = path => API_BASE + path;
+export const STORY_URL = (() => {
+  const base = import.meta.env.VITE_STATIC_MODE === "1"
+    ? (import.meta.env.BASE_URL || "/")
+    : "/story/";
+  return API_BASE ? base + "?api=" + encodeURIComponent(API_BASE) : base;
+})();
 export const fixtureUrl = name => (import.meta.env.BASE_URL || "/gov/").replace(/\/?$/, "/") + "fixtures/" + name;
 export const GUIDANCE = "Guidance only. This tool helps with privacy tasks; it does not make any organisation legally compliant and is not legal advice.";
 
@@ -33,7 +47,7 @@ export async function api(path, opts) {
     if (!hit) throw new Error("No sample data for " + path);
     return (await fetch(fixtureUrl(hit[1] + ".json"))).json();
   }
-  const r = await fetch(path, opts);
+  const r = await fetch(API_BASE + path, opts);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = new Error((data.error || "returned " + r.status) + (data.detail ? ": " + data.detail : ""));
@@ -45,4 +59,4 @@ export async function api(path, opts) {
 export const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 // Direct calls to the shop server (SMS send test, sandbox export). In sample mode they run in the browser.
-export const rawFetch = (url, opts) => (FIXTURES ? simRaw(url, opts, fixtureUrl) : fetch(url, opts));
+export const rawFetch = (url, opts) => (FIXTURES ? simRaw(url, opts, fixtureUrl) : fetch(API_BASE + url, opts));

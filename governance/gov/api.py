@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import certificate, dpdp, hold as hold_mod, identity, lineage, notices, policy as policy_mod, vendor
 from .contracts import GUIDANCE_NOTICE, USER_TOGGLEABLE
+from .live_demo import cors_headers_for
 from .orchestrator import Orchestrator, safe_identifier_set
 from .scheduler import Scheduler
 from .store import Store
@@ -72,6 +73,8 @@ class ApiRouter:
         handler.send_response(code)
         handler.send_header("Content-Type", content_type)
         handler.send_header("Content-Length", str(len(body)))
+        for k, v in cors_headers_for(handler.headers.get("Origin")).items():
+            handler.send_header(k, v)
         handler.end_headers()
         handler.wfile.write(body)
 

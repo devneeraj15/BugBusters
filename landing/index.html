@@ -77,8 +77,8 @@ body.off .stat .v{color:var(--bad)}body.on .stat .v{color:var(--teal)}
 .er .g.done .dot{background:var(--teal);border-color:var(--teal)}
 .er .g .t{font-size:12px;color:var(--mute)}.er .g.done .t{color:var(--teal);font-weight:600}
 @keyframes spin{to{transform:rotate(360deg)}}
-.cert{margin-top:10px;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;border:2px dashed var(--teal);background:var(--teal-bg);color:var(--teal);opacity:0;transform:scale(1.4) rotate(-4deg);transition:all .5s cubic-bezier(.3,1.5,.5,1)}
-.cert.show{opacity:1;transform:none}.cert b{display:block;font-size:15px}.cert span{font-size:12px;color:var(--ink2)}
+.cert{margin-top:10px;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;border:2px dashed var(--teal);background:var(--teal-bg);color:var(--teal);opacity:0;pointer-events:none;transform:scale(1.4) rotate(-4deg);transition:all .5s cubic-bezier(.3,1.5,.5,1)}
+.cert.show{opacity:1;pointer-events:auto;transform:none}.cert b{display:block;font-size:15px}.cert span{font-size:12px;color:var(--ink2)}
 .btn{background:var(--teal);border:1px solid var(--teal);color:#fff;font:700 15px "Segoe UI",system-ui,sans-serif;padding:10px 18px;border-radius:10px;cursor:pointer;text-decoration:none;display:inline-block;box-shadow:0 6px 16px -8px #0f6e5d}
 .btn.blue{background:var(--cobalt);border-color:var(--cobalt);box-shadow:0 8px 20px -8px #1d4ed8}
 .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line2);box-shadow:none}
@@ -171,7 +171,11 @@ body.on .sg.on{opacity:1}
 
     <div class="st-on col">
       <div class="card"><h3 data-i="c_h">Consent, one purpose at a time</h3>
-        <div class="pur" id="pur"></div><div class="chip" id="chip" style="opacity:0"></div></div>
+        <div class="pur" id="pur"></div><div class="chip" id="chip" style="opacity:0"></div>
+        <div class="cta" id="live-sms-row" style="display:none;margin-top:9px">
+          <button type="button" class="btn ghost small" id="live-sms-btn">Test SMS Gate (Live)</button>
+          <span class="small" id="live-sms-out">POST /api/marketing/send/user_402 · SMS: mocked</span>
+        </div></div>
       <div class="card"><h3 data-i="e_h">Erase a customer (sample: Ananya)</h3>
         <div class="er" id="er"></div>
         <div class="cert" id="cert"><div style="font-size:26px">✔</div><div><b data-i="e_cert">Signed certificate</b><span id="cert-sub" data-i="e_cert2">No personal data inside. Anyone can verify it.</span></div></div>
@@ -180,7 +184,7 @@ body.on .sg.on{opacity:1}
           <button class="btn ghost small" id="replay" data-i="replay">Replay</button>
           <span class="small" id="e-meta" data-i="e_note">Real build: about a second on synthetic data. Target: under 60 s.</span>
         </div></div>
-      <div class="card alert" id="alert"><h3 data-i="a_h">⚠ Leak spotted at 7:11 a.m.<span class="sms-mock-tag">SMS: Mocked</span></h3>
+      <div class="card alert" id="alert"><h3><span data-i="a_h">⚠ Leak spotted at 7:11 a.m.</span><span class="sms-mock-tag">SMS: Mocked</span></h3>
         <div class="small" id="leak-desc" data-i="a_t">A staff account exported 500 customers. Plain-words alerts are drafted for each person, and the Board report starts its 72-hour clock.</div>
         <div id="leak-live-box" style="display:none;margin-top:8px">
           <div class="leak-timer" id="leak-timer">72:00:00 remaining</div>
@@ -284,7 +288,7 @@ srch:["users","orders","tickets","marketing_list","app.log","access.log","orders
 let lang="en";
 const $=id=>document.getElementById(id);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let on=false,target=0,shock=0;
+let on=false,target=0,shock=0,liveHooks=null;
 function applyLang(){
   document.documentElement.lang=lang;
   document.querySelectorAll("[data-i]").forEach(el=>{const v=T[lang][el.dataset.i];if(v===undefined)return;if(el.hasAttribute("data-html"))el.innerHTML=v;else el.textContent=v});
@@ -292,7 +296,8 @@ function applyLang(){
   $("swlab").textContent=T[lang][on?"sw_on":"sw_off"];
   $("pilltxt").textContent=T[lang][on?"pill_on":"pill_off"];
   buildSearch();buildPurposes();buildErase();setStats(false);
-  if(on)runEraseInstant();
+  if(on&&!liveHooks)runEraseInstant();
+  if(liveHooks&&liveHooks.onLang)liveHooks.onLang();
 }
 const sw=$("sw");let eraseTimer,alertTimer,erasing=false;
 function setOn(v){
@@ -303,8 +308,13 @@ function setOn(v){
   if(!reduced){$("flash").classList.remove("go");void $("flash").offsetWidth;$("flash").classList.add("go")}
   setStats(true);
   clearTimeout(eraseTimer);clearTimeout(alertTimer);erasing=false;
-  if(v){resetErase();eraseTimer=setTimeout(runErase,1500);alertTimer=setTimeout(()=>$("alert").classList.add("show"),5200)}
-  else{$("alert").classList.remove("show");$("cert").classList.remove("show")}
+  if(v){
+    if(liveHooks&&liveHooks.onToggle){liveHooks.onToggle(true)}
+    else{resetErase();eraseTimer=setTimeout(runErase,1500);alertTimer=setTimeout(()=>$("alert").classList.add("show"),5200)}
+  }else{
+    $("alert").classList.remove("show");$("cert").classList.remove("show");
+    if(liveHooks&&liveHooks.onToggle)liveHooks.onToggle(false);
+  }
 }
 sw.addEventListener("change",()=>setOn(sw.checked));
 $("lang").onclick=()=>{lang=lang==="en"?"hi":"en";applyLang()};
@@ -316,6 +326,7 @@ function setStats(animate){
   const t=T[lang],vals=on?[t.s1a,t.s2a,t.s3a]:[t.s1b,t.s2b,t.s3b];
   ["s1v","s2v","s3v"].forEach((id,i)=>{const el=$(id);el.textContent=vals[i];
     if(animate){el.classList.remove("flip");void el.offsetWidth;el.style.animationDelay=(i*0.12)+"s";el.classList.add("flip")}});
+  if(liveHooks&&liveHooks.onStats)liveHooks.onStats();
 }
 let searchRows=[],clockMin=0;
 function buildSearch(){const ul=$("search");ul.innerHTML="";searchRows=[];
@@ -439,10 +450,22 @@ function frame(now){
     ctx.fillStyle=rgba(p.c,p.l);ctx.beginPath();ctx.arc(p.x,p.y,2.2*p.l+0.6,0,6.283);ctx.fill()}
   requestAnimationFrame(frame);
 }
-// Page 2 lives at app/ on the hosted site, and on the local demo server when this file is opened from disk.
-const P2=location.protocol==="file:"?"http://127.0.0.1:8000/gov/":(location.pathname.startsWith("/story")?"/gov/":"app/");
-document.querySelectorAll("a[data-p2]").forEach(a=>{a.href=P2});
-document.querySelectorAll("a[data-p3]").forEach(a=>{a.href=P2+"#/auth"});
+// Page 2 lives at app/ on the hosted site, and on the local demo server when opened from disk or another port.
+function updateNavLinks(liveBase,apiParam){
+  let base;
+  if(location.protocol==="file:"){
+    base=(liveBase||"http://127.0.0.1:8000")+"/gov/";
+  }else if(location.pathname.startsWith("/story")){
+    base="/gov/";
+  }else if((location.hostname==="127.0.0.1"||location.hostname==="localhost")&&location.port!=="8000"){
+    base=(liveBase||"http://127.0.0.1:8000")+"/gov/";
+  }else{
+    base="app/"+(apiParam?"?api="+encodeURIComponent(apiParam):"");
+  }
+  document.querySelectorAll("a[data-p2]").forEach(a=>{a.href=base});
+  document.querySelectorAll("a[data-p3]").forEach(a=>{a.href=base+"#/auth"});
+}
+updateNavLinks("http://127.0.0.1:8000",window.ConsentMeshLive?window.ConsentMeshLive.queryApiParam():"");
 applyLang();requestAnimationFrame(frame);
 
 /* ---------- Live Backend Hook (additive; gracefully inactive in static mode) ---------- */
@@ -450,17 +473,20 @@ applyLang();requestAnimationFrame(frame);
   const api=window.ConsentMeshLive;
   if(!api)return;
   const st=await api.detect();
+  updateNavLinks(api.baseUrl(),api.queryApiParam());
   const badge=$("mode-badge"),txt=$("mode-txt");
   if(!st.live){
     badge.classList.remove("live");txt.textContent="STATIC DEMO MODE";
     return;
   }
   badge.classList.add("live");txt.textContent="LIVE BACKEND";
+  $("replay").style.display="none";
   $("live-proof-card").style.display="block";
   $("live-erase-btn").style.display="inline-block";
   $("live-leak-btn").style.display="inline-block";
+  $("live-sms-row").style.display="flex";
   $("leak-static-langs").style.display="none";
-  $("alert").classList.add("show");
+  if(on)$("alert").classList.add("show");
 
   const PURPOSE_MAP=[null,"analytics","marketing_sms","marketing_email"];
   let liveBefore=null,latestReceipt=null,leakAlerts=null,leakLang="en",leakDeadlineMs=0,leakTickId=null;
@@ -475,6 +501,82 @@ applyLang();requestAnimationFrame(frame);
     });
   }
 
+  function renderEraseRows(counts,isErased){
+    if(!counts)return;
+    const gs=document.querySelectorAll("#er .g");
+    const vals=[
+      counts.sqlite_rows??0,
+      counts.log_lines??0,
+      (counts.export_csv_rows??0)+(counts.backup_rows??0),
+      counts.cache_keys??0,
+      counts.analytics_rows??0
+    ];
+    const retainedLog=counts.access_log_retained??0;
+    gs.forEach((g,i)=>{
+      const t=g.lastChild;
+      if(isErased){
+        g.className="g done";
+        t.textContent=(i===1&&retainedLog>0)?("0 · "+T[lang].done+" (+"+retainedLog+" ID-only)"):("0 · "+T[lang].done);
+      }else{
+        g.className="g";
+        t.textContent=vals[i]+" live";
+      }
+    });
+    if(isErased){
+      $("cert").classList.add("show");
+      if(latestReceipt){
+        $("cert-sub").textContent=latestReceipt.receipt_id+" · "+latestReceipt.elapsed_ms+" ms · SMS: mocked";
+        $("e-meta").textContent="Live erase completed in "+latestReceipt.elapsed_ms+" ms · 0 erasable records remain · SMS: mocked";
+      }
+    }else{
+      $("cert").classList.remove("show");
+      $("cert-sub").textContent=T[lang].e_cert2;
+      $("e-meta").textContent=T[lang].e_note;
+    }
+  }
+
+  function syncLiveStats(){
+    if(!on)return;
+    if(latestReceipt){
+      $("s1v").textContent=latestReceipt.elapsed_ms+" ms";
+      $("s2v").textContent=T[lang].s2a;
+      $("s3v").textContent=latestReceipt.receipt_id;
+    }else{
+      $("s1v").textContent=T[lang].s1a;
+      $("s2v").textContent=T[lang].s2a;
+      $("s3v").textContent=T[lang].s3a;
+    }
+  }
+
+  function bindConsentRows(con){
+    const byP={};(con.purposes||[]).forEach(p=>{byP[p.purpose]=p.state});
+    document.querySelectorAll("#pur .pr").forEach((row,i)=>{
+      const key=PURPOSE_MAP[i];
+      const bs=row.querySelectorAll("button"),a=bs[0],s=bs[1];
+      if(!key){
+        a.classList.add("act");s.classList.remove("act");
+        s.disabled=true;s.style.opacity="0.4";s.style.cursor="not-allowed";
+        s.title="Required for fulfilment";
+        a.onclick=()=>{
+          const c=$("chip");c.style.opacity=1;
+          c.textContent="Required for fulfilment · cannot be toggled off";
+        };
+        return;
+      }
+      const granted=byP[key]==="granted";
+      a.classList.toggle("act",granted);s.classList.toggle("act",!granted);
+      const write=async allow=>{
+        try{
+          const res=await api.setConsent("Ananya",key,allow?"grant":"withdraw");
+          a.classList.toggle("act",allow);s.classList.toggle("act",!allow);
+          const c=$("chip");c.style.opacity=1;
+          c.textContent="#"+res.seq+" · SQLite "+res.state+" · "+String(res.hash||"").slice(0,12)+"…";
+        }catch(e){showVerdict(false,"Consent update failed: "+e.message)}
+      };
+      a.onclick=()=>write(true);s.onclick=()=>write(false);
+    });
+  }
+
   function showVerdict(ok,text){
     const v=$("proof-verdict");v.style.display="block";
     v.className="verdict "+(ok?"ok":"bad");v.textContent=text;
@@ -484,6 +586,7 @@ applyLang();requestAnimationFrame(frame);
     try{
       const [loc,con,rcpts]=await Promise.all([api.getLocations("Ananya"),api.getConsent("Ananya"),api.getReceipts()]);
       liveBefore=loc.counts;
+      const isErased=(liveBefore.total_erasable_records===0);
       if(rcpts.receipts&&rcpts.receipts.length){
         latestReceipt=rcpts.receipts[0];
         $("rcpt-pre").textContent=JSON.stringify(latestReceipt,null,2);
@@ -493,29 +596,36 @@ applyLang();requestAnimationFrame(frame);
           liveBefore
         );
       }else{
+        latestReceipt=null;
         renderCounts(liveBefore,null);
       }
-      // Sync toggle buttons with SQLite consent state
-      const byP={};(con.purposes||[]).forEach(p=>{byP[p.purpose]=p.state});
-      document.querySelectorAll("#pur .pr").forEach((row,i)=>{
-        const key=PURPOSE_MAP[i];if(!key)return;
-        const bs=row.querySelectorAll("button"),a=bs[0],s=bs[1];
-        const granted=byP[key]==="granted";
-        a.classList.toggle("act",granted);s.classList.toggle("act",!granted);
-        const write=async allow=>{
-          try{
-            const res=await api.setConsent("Ananya",key,allow?"grant":"withdraw");
-            a.classList.toggle("act",allow);s.classList.toggle("act",!allow);
-            const c=$("chip");c.style.opacity=1;
-            c.textContent="#"+res.seq+" · SQLite "+res.state+" · "+String(res.hash||"").slice(0,12)+"…";
-          }catch(e){showVerdict(false,"Consent update failed: "+e.message)}
-        };
-        a.onclick=()=>write(true);s.onclick=()=>write(false);
-      });
+      renderEraseRows(liveBefore,isErased);
+      syncLiveStats();
+      bindConsentRows(con);
     }catch(e){
       console.warn("ConsentMesh live refresh skipped:",e);
     }
   }
+
+  $("live-sms-btn").onclick=async()=>{
+    const btn=$("live-sms-btn"),out=$("live-sms-out");
+    btn.disabled=true;btn.textContent="Testing…";
+    try{
+      const res=await api.testSmsGate("Ananya");
+      if(res.ok){
+        out.textContent="HTTP 200 Allowed · sent to "+(res.data.sent_to||"Ananya")+" · SMS: mocked";
+        out.style.color="var(--teal)";
+      }else{
+        out.textContent="HTTP "+res.status+" Blocked · "+(res.data.reason||"consent_required")+(res.data.ledger_seq?" (ledger #"+res.data.ledger_seq+")":"")+" · SMS: mocked";
+        out.style.color="var(--bad)";
+      }
+    }catch(e){
+      out.textContent="SMS gate error: "+e.message;
+      out.style.color="var(--bad)";
+    }finally{
+      btn.disabled=false;btn.textContent="Test SMS Gate (Live)";
+    }
+  };
 
   $("live-erase-btn").onclick=async()=>{
     const btn=$("live-erase-btn");btn.disabled=true;btn.textContent="Erasing…";
@@ -524,15 +634,17 @@ applyLang();requestAnimationFrame(frame);
       latestReceipt=r.receipt;
       renderCounts(r.before,r.after);
       $("rcpt-pre").textContent=JSON.stringify(latestReceipt,null,2);
-      runEraseInstant();
+      renderEraseRows(r.after,true);
+      for(let i=0;i<5;i++)setTimeout(()=>ping(i),i*110);
       $("cert-sub").textContent=r.receipt.receipt_id+" · "+r.elapsed_ms+" ms · SMS: "+r.sms_provider.status;
       $("e-meta").textContent="Live erase completed in "+r.elapsed_ms+" ms · 0 erasable records remain · SMS: mocked";
+      syncLiveStats();
       showVerdict(true,"Erased Ananya across live stores in "+r.elapsed_ms+" ms. Receipt ready to verify.");
     }catch(e){
       if(e.status===409&&e.data&&e.data.receipt){
         latestReceipt=e.data.receipt;
         $("rcpt-pre").textContent=JSON.stringify(latestReceipt,null,2);
-        runEraseInstant();
+        await refreshLiveState();
         showVerdict(true,"Ananya was already erased. Showing stored receipt ("+latestReceipt.receipt_id+"). Click Reset Demo Data to run again.");
       }else{
         showVerdict(false,"Erase failed: "+e.message);
@@ -592,10 +704,11 @@ applyLang();requestAnimationFrame(frame);
     const btn=$("btn-reset-demo");btn.disabled=true;btn.textContent="Resetting…";
     try{
       const r=await api.resetDemo();
-      latestReceipt=null;resetErase();
+      latestReceipt=null;
+      $("chip").style.opacity=0;$("chip").textContent="";
+      $("live-sms-out").textContent="POST /api/marketing/send/user_402 · SMS: mocked";
+      $("live-sms-out").style.color="";
       $("rcpt-pre").textContent="Stores reset in "+r.reset_ms+" ms. Run \"Erase Ananya (Live)\" to generate a new receipt.";
-      $("cert-sub").textContent=T[lang].e_cert2;
-      $("e-meta").textContent=T[lang].e_note;
       $("leak-live-box").style.display="none";
       if(leakTickId){clearInterval(leakTickId);leakTickId=null}
       await refreshLiveState();
@@ -604,10 +717,17 @@ applyLang();requestAnimationFrame(frame);
     finally{btn.disabled=false;btn.textContent="Reset Demo Data"}
   };
 
-  // Re-bind live consent handlers whenever the user switches EN/HI
-  const origLangClick=$("lang").onclick;
-  $("lang").onclick=()=>{origLangClick();refreshLiveState()};
-  sw.addEventListener("change",()=>{if(sw.checked)refreshLiveState()});
+  liveHooks={
+    onToggle(isOn){
+      if(isOn){$("alert").classList.add("show");refreshLiveState()}
+    },
+    onLang(){
+      refreshLiveState();
+    },
+    onStats(){
+      syncLiveStats();
+    }
+  };
   await refreshLiveState();
 })();
 </script>

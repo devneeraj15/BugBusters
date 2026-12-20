@@ -13,14 +13,17 @@
     return /^https?:\/\/[^/\s]+/i.test(trimmed) ? trimmed : "";
   }
 
-  function resolveCandidate() {
+  function queryApiParam() {
     try {
-      var qp = new URLSearchParams(location.search).get("api");
-      var safeQp = sanitizeBase(qp);
-      if (safeQp) return safeQp;
+      return sanitizeBase(new URLSearchParams(location.search).get("api"));
     } catch (_) {
-      /* ignore URLSearchParams errors */
+      return "";
     }
+  }
+
+  function resolveCandidate() {
+    var safeQp = queryApiParam();
+    if (safeQp) return safeQp;
     if (location.protocol === "http:" || location.protocol === "https:") {
       if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
         if (location.port === "8000") return location.origin;
@@ -88,6 +91,7 @@
     detect: detect,
     isLive: function () { return state.live; },
     baseUrl: function () { return state.baseUrl; },
+    queryApiParam: queryApiParam,
     getHealth: function () { return req("/api/health"); },
     getCustomers: function () { return req("/api/demo/customers"); },
     getLocations: function (id) { return req("/api/demo/customer/" + encodeURIComponent(id || "Ananya") + "/locations"); },
@@ -98,6 +102,15 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ purpose: purpose, action: action }),
       });
+    },
+    testSmsGate: async function (id) {
+      var raw = String(id || "user_402");
+      var uid = raw.toLowerCase() === "ananya" ? "user_402" : raw;
+      var r = await fetch(state.baseUrl + "/api/marketing/send/" + encodeURIComponent(uid), {
+        method: "POST",
+      });
+      var data = await r.json().catch(function () { return {}; });
+      return { status: r.status, ok: r.ok, data: data };
     },
     erase: function (id) {
       return req("/api/erase/" + encodeURIComponent(id || "Ananya"), {

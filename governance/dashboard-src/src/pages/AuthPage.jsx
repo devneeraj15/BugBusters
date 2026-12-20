@@ -99,7 +99,7 @@ export default function AuthPage({ onAuthenticated, onBack, nextTab = "consent" 
               <span className="mono" style={{ fontSize: 11.5, letterSpacing: "0.05em", textTransform: "uppercase" }}>
                 Live Runtime Telemetry
               </span>
-              <Badge tone={FIXTURES ? "warn" : "ok"}>{FIXTURES ? "Sample data" : "Local Offline"}</Badge>
+              <Badge tone={FIXTURES ? "warn" : "ok"}>{FIXTURES ? "STATIC DEMO MODE" : "LIVE BACKEND"}</Badge>
             </div>
             <div className="telemetry-row">
               <span className="muted">Audit Hash Chain</span>
