@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import breach_rules, identity, notices, policy as policy_mod
 from .api import ApiRouter
 from .contracts import GUIDANCE_NOTICE
+from . import vendor as vendor_mod
 from .store import Store
 
 EXPECTED_APP_SHA256 = "4d2e138f3db7a4ce809eb064cdaac0192f4f7a3db9578056157f48f5e7430a18"
@@ -227,6 +228,8 @@ def make_governed_handler(
                     })
                     return
 
+                # Allowed: the mock SMS provider now holds this contact (so deletion has something to reach).
+                vendor_mod.record_contact(runtime_root, uid, user_row.get("name") or "", user_row.get("phone") or "")
                 ctx.req = {
                     "is_read_endpoint": False,
                     "actor": self._actor(),

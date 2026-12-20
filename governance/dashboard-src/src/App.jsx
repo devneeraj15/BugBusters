@@ -4,8 +4,9 @@ import { LangContext, STR } from "./i18n.js";
 import Consent from "./Consent.jsx";
 import Data from "./Data.jsx";
 import Incidents from "./Incidents.jsx";
+import Readiness from "./Readiness.jsx";
 
-const TABS = [["consent", Consent], ["data", Data], ["incidents", Incidents]];
+const TABS = [["consent", Consent], ["data", Data], ["incidents", Incidents], ["readiness", Readiness]];
 const LIMITS = ["Copies held by third parties, for example the SMS provider.", "Exports, screenshots or files copied outside the app.",
   "Backup media other than the backup file in data/backups.", "Direct edits on the host by someone with file access.",
   "The actor is taken from a request header and the data-principal check is a demo PIN, not real sign-in.",

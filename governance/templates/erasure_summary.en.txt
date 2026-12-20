@@ -1,0 +1,19 @@
+Your data has been deleted
+
+What we deleted ($count records from $places_n places):
+$places
+
+What we kept, and why:
+- Your order records (order number, item, amount, date). We keep these for accounting and tax for $years years from each order date. They no longer have your name, phone or address.
+- A blank customer ID, so our order and support counts stay correct.
+- A log line with only IDs (no name or phone).
+- A record that you asked for deletion. It has no name or phone.
+
+SMS provider: $vendor_line
+
+$hold_block
+
+What we cannot reach:
+$not_covered
+
+Questions: $contact

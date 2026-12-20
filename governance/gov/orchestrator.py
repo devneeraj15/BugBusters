@@ -3,11 +3,13 @@ import hashlib
 import os
 import shutil
 import sqlite3
+import time
 import uuid
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import certificate, erasure, identity, lineage
+from . import certificate, erasure, hold, identity, lineage, vendor
 from .contracts import GUIDANCE_NOTICE
 from .store import Store
 
@@ -55,10 +57,45 @@ class AlreadyErasedError(RuntimeError):
 class Orchestrator:
     """Coordinates cross-storage erasure; snapshots are taken first and restored if anything fails."""
 
-    def __init__(self, store: Store, runtime_root: Path, datamap: Dict[str, Any]):
+    def __init__(self, store: Store, runtime_root: Path, datamap: Dict[str, Any], policy_cfg: Optional[Dict[str, Any]] = None):
         self.store = store
         self.runtime_root = Path(runtime_root)
         self.datamap = datamap
+        self.policy_cfg = policy_cfg or {}
+        self.vendor_fault = vendor.FaultState()
+        self.rule83_override: Optional[str] = None      # demo switch: "on" | "off" | None (follow the date)
+        self.hold_dir = Path(store.db_path).parent / "hold"
+
+    def rule_8_3_state(self) -> Dict[str, Any]:
+        cfg = self.policy_cfg.get("rule_8_3") or {}
+        mode = cfg.get("mode", "auto")
+        eff = date.fromisoformat(cfg.get("effective_from", "2027-05-13"))
+        today = self.store.sim_now().date()
+        if self.rule83_override in ("on", "off"):
+            active = self.rule83_override == "on"
+        elif mode in ("on", "off"):
+            active = mode == "on"
+        else:
+            active = today >= eff
+        return {"active": active, "mode": mode, "override": self.rule83_override, "effective_from": eff.isoformat(),
+                "min_days": int((self.policy_cfg.get("logs") or {}).get("min_retention_days", 365)), "as_of": today.isoformat()}
+
+    def purge_holds(self, actor: str = "system") -> Dict[str, Any]:
+        """Delete every sealed item whose date has passed (simulated clock)."""
+        today = self.store.sim_now().date()
+        out, total = [], 0
+        for row in self.store.hold_list(status="held"):
+            try:
+                res = hold.purge_due(self.store, self.hold_dir, row, today)
+            except Exception as exc:                      # unreadable or tampered: leave it and say so
+                out.append({"hold_id": row["hold_id"], "purged": 0, "error": type(exc).__name__})
+                continue
+            if res["purged"]:
+                total += res["purged"]
+                self.store.append_ledger("hold.purged", actor=actor, subject_ref_raw=row["subject_ref"],
+                                         details={"hold_id": row["hold_id"], "items_purged": res["purged"], "items_remaining": res["remaining"]})
+            out.append({"hold_id": row["hold_id"], **res})
+        return {"purged_items": total, "holds": out, "as_of": today.isoformat()}
 
     def _load_user(self, user_id: str) -> Dict[str, Any]:
         conn = sqlite3.connect(self.runtime_root / "shop.db", timeout=10.0)
@@ -93,6 +130,63 @@ class Orchestrator:
         actor: str = "data_principal",
         fault_injector=None,
     ) -> Dict[str, Any]:
+        """Erase the shop's own places (all or nothing), then ask the SMS provider to delete its copy.
+
+        The provider step can never undo or block the local erasure: a 503 leaves the provider marked
+        pending and the caller can retry.
+        """
+        t0 = time.perf_counter()
+        res = self._erase_local(user_id, trigger, actor, fault_injector)
+        res["vendor"] = self.vendor_delete(user_id, request_id=res["request_id"], actor=actor)
+        res["duration_ms"] = int((time.perf_counter() - t0) * 1000)
+        return res
+
+    def vendor_status(self, user_id: str) -> Dict[str, Any]:
+        sub = self.store.subject_ref(user_id)
+        row = self.store.vendor_get(sub) or {}
+        held = vendor.count_for(self.runtime_root, user_id)
+        status = row.get("status") or ("holds_data" if held else "none")
+        return {"status": status, "provider_holds": held, "attempts": row.get("attempts", 0),
+                "last_error": row.get("last_error"), "next_retry_at": row.get("next_retry_at"),
+                "fail_next": self.vendor_fault.fail_next, "mock": True}
+
+    def vendor_delete(self, user_id: str, request_id: Optional[str] = None, actor: str = "data_principal") -> Dict[str, Any]:
+        """One attempt at the provider's deletion webhook. Safe to call again for a retry."""
+        sub = self.store.subject_ref(user_id)
+        prev = self.store.vendor_get(sub)
+        attempts = (prev["attempts"] if prev else 0) + 1
+        now = self.store.sim_now()
+        stamp = now.isoformat(timespec="seconds")
+        rid = request_id or (prev or {}).get("request_id")
+        held = vendor.count_for(self.runtime_root, user_id)
+        if held == 0:
+            if prev and prev["status"] == "acknowledged":
+                return self.vendor_status(user_id)
+            self.store.vendor_put(sub, rid, "none", 0, None, None, stamp)
+            return self.vendor_status(user_id)
+        self.store.append_ledger("vendor.deletion_requested", actor=actor, subject_uid=user_id,
+                                 details={"attempt": attempts, "provider": "mock_sms"})
+        try:
+            vendor.delete_contact(self.runtime_root, user_id, self.vendor_fault)
+        except vendor.VendorUnavailable as exc:
+            backoff = min(2 ** attempts, 300)
+            nxt = (now + timedelta(seconds=backoff)).isoformat(timespec="seconds")
+            self.store.vendor_put(sub, rid, "pending", attempts, str(exc), nxt, stamp)
+            self.store.append_ledger("vendor.deletion_pending", actor=actor, subject_uid=user_id,
+                                     details={"attempt": attempts, "http_status": 503, "retry_in_seconds": backoff})
+            return self.vendor_status(user_id)
+        self.store.vendor_put(sub, rid, "acknowledged", attempts, None, None, stamp)
+        self.store.append_ledger("vendor.deletion_acknowledged", actor=actor, subject_uid=user_id,
+                                 details={"attempt": attempts, "provider": "mock_sms"})
+        return self.vendor_status(user_id)
+
+    def _erase_local(
+        self,
+        user_id: str,
+        trigger: str = "on_demand",
+        actor: str = "data_principal",
+        fault_injector=None,
+    ) -> Dict[str, Any]:
         """Execute end-to-end erasure for user_id. Rolls back DB and files on any error."""
         with self.store.write_lock:
             user_row = self._load_user(user_id)
@@ -111,6 +205,8 @@ class Orchestrator:
             tmp_files: List[Tuple[Path, Path]] = []
             db_conn: Optional[sqlite3.Connection] = None
             keep_snapshots = False
+            sealed_id: Optional[str] = None
+            hold_entries: Optional[List[Dict[str, Any]]] = None
 
             try:
                 scan_before = lineage.scan(self.runtime_root, ids, self.datamap)
@@ -131,6 +227,11 @@ class Orchestrator:
                     snap = snap_dir / loc.replace("/", "__")
                     shutil.copy2(src, snap)
                     snapshots.append((snap, src))
+
+                state83 = self.rule_8_3_state()
+                if state83["active"]:
+                    hold_entries = hold.capture(db_src, self.runtime_root, actions, self.datamap,
+                                                self.store.sim_now().date(), state83["min_days"])
 
                 db_conn = sqlite3.connect(db_src, timeout=10.0)
                 db_conn.execute("PRAGMA foreign_keys=ON")
@@ -182,6 +283,13 @@ class Orchestrator:
                 }
                 completed_at = self.store.sim_now().isoformat(timespec="seconds")
 
+                hold_summary: Optional[Dict[str, Any]] = None
+                if hold_entries:
+                    hold_summary = hold.seal(self.store, self.hold_dir, "hold_" + hashlib.sha256(request_id.encode("utf-8")).hexdigest()[:12],
+                                             request_id, sub_ref, hold_entries, completed_at)
+                    sealed_id = hold_summary["hold_id"]
+                hold_entries = None
+
                 def build_cert_fn(ledger_head_hash: str) -> Dict[str, Any]:
                     return certificate.build(
                         {
@@ -195,6 +303,7 @@ class Orchestrator:
                             "file_hashes": file_hashes,
                             "integrity_checks": integrity_checks,
                             "ledger_head_hash": ledger_head_hash,
+                            "hold": hold_summary,
                         },
                         self.datamap,
                         ids,
@@ -217,6 +326,7 @@ class Orchestrator:
                     "cert_id": cert_id,
                     "subject_ref": sub_ref,
                     "certificate": cert,
+                    "hold": hold_summary,
                     "guidance": GUIDANCE_NOTICE,
                 }
             except Exception as exc:
@@ -229,6 +339,12 @@ class Orchestrator:
                 # Rollback must never stop half way: each step is tried on its own, the
                 # failure is always recorded, and no copy of the data is left behind.
                 problems: List[str] = []
+                hold_entries = None
+                if sealed_id:                              # sealed but not completed: leave nothing behind
+                    try:
+                        hold.discard(self.store, self.hold_dir, sealed_id)
+                    except Exception as e:
+                        problems.append(f"discard hold {sealed_id}: {e}")
                 for tmp, _ in tmp_files:
                     try:
                         tmp.unlink(missing_ok=True)

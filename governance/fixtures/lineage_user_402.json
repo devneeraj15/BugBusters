@@ -1,5 +1,5 @@
 {
- "subject_ref": "8176642b1efb4164713d8d389ea8eb39fdee8863f51a7a71ed0c4c65b992ac24",
+ "subject_ref": "ff39f7ed728f6835bee0c49dc90e8d22cc55b6e2c7ad218927f1ea779f69b802",
  "findings": [
   {
    "layer": "sqlite",
@@ -198,6 +198,17 @@
   },
   {
    "layer": "log",
+   "location": "logs/app.log",
+   "record_key": "line:1290",
+   "fields": [
+    "name",
+    "phone"
+   ],
+   "match_kind": "user_id",
+   "count": 1
+  },
+  {
+   "layer": "log",
    "location": "logs/access.log",
    "record_key": "line:232",
    "fields": [
@@ -317,7 +328,7 @@
   {
    "layer": "log",
    "location": "logs/app.log",
-   "found": 8,
+   "found": 9,
    "action": "redact_text"
   },
   {
@@ -349,8 +360,16 @@
    "location": "data/analytics/events_*.json",
    "found": 0,
    "action": "delete_row"
+  },
+  {
+   "layer": "third_party",
+   "location": "vendor:sms_provider",
+   "found": 1,
+   "action": "vendor_delete"
   }
  ],
  "possible_matches": [],
- "searched_locations": 10
+ "possible_total": 0,
+ "searched_locations": 10,
+ "guidance": "Guidance only. This tool helps with privacy tasks; it does not make any organisation legally compliant and is not legal advice."
 }

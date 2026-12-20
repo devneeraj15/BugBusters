@@ -86,3 +86,25 @@ pre { white-space:pre-wrap; background:#f6f8fa; padding:.8em; border:1px solid v
   .tiles { grid-template-columns:repeat(3,1fr); } .tile { padding:.4em .5em; font-size:.8em; } .tile b { font-size:1.5em; }
 }
 @media (prefers-reduced-motion:reduce) { .lmap .node.cleared, .spin { animation:none; } }
+
+.sinks { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:.5em; margin:.3em 0 .8em; }
+.sink { border:1px solid var(--line); border-radius:8px; padding:.4em .7em; background:#fafbfc; font-size:.88em; display:flex; flex-direction:column; }
+.sink b { font-size:1em; } .sink span { color:var(--muted); } .sink em { font-style:normal; font-weight:600; }
+.sink.ok { background:var(--ok-bg); border-color:#9fd3ad; } .sink.ok em { color:var(--ok); }
+.sink.warn { background:var(--warn-bg); border-color:#e6cc83; } .sink.warn em { color:var(--warn); }
+.sink.info { background:var(--info-bg); border-color:#b6ccf5; } .sink.info em { color:#123a85; }
+.card.warnbox { border-color:#e6cc83; background:#fffdf4; }
+.gate { list-style:none; padding:0; margin:.3em 0 .6em; display:flex; flex-direction:column; gap:.5em; }
+.demo-ctl { display:flex; margin:.4em 0; padding:.5em .7em; border:1px dashed var(--line); border-radius:8px; background:#fafbfc; }
+.otp { display:block; font:600 1.6em/1.2 ui-monospace,Consolas,monospace; letter-spacing:.35em; width:9em; padding:.3em .5em; border:2px solid var(--line); border-radius:8px; margin:.3em 0; }
+.code { font:700 1.2em ui-monospace,Consolas,monospace; letter-spacing:.2em; }
+
+.countdown { display:flex; align-items:center; gap:1.1em; margin:.2em 0 .8em; }
+.countdown .big { font:800 3.2em/1 system-ui,sans-serif; color:var(--accent,#1f4fbf); min-width:2.2ch; }
+.timeline { list-style:none; padding:0; margin:0 0 .8em; display:flex; flex-direction:column; gap:.5em; }
+.timeline li { padding-left:.9em; border-left:3px solid var(--line); } .timeline li.on { border-left-color:var(--ok); }
+.rules { display:flex; flex-direction:column; gap:.7em; }
+.rule { background:#fff; border:1px solid var(--line); border-radius:10px; padding:.7em 1em; }
+.rule header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4em; align-items:baseline; }
+.rule h3 { margin:.1em 0; font-size:1.02em; } .rule p { margin:.35em 0; }
+.rule.gap { border-color:#e0a3a3; background:#fffafa; } .rule.partial { border-color:#e6cc83; } .rule.not_applicable { background:#fafbfc; color:#4b5563; }

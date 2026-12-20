@@ -104,3 +104,38 @@ Real authentication, an outside anchor for the ledger head, a connector interfac
 | "Prove the certificate" | Verify button, or `verify_cert.py` |
 | "Leak the data" | Export as `X-Actor: staff_9`, open Incidents |
 | "What if I edit the log?" | Copy `governance.db`, change a row, verify shows `broken_at` |
+
+## Added for the demo flow
+
+**Q26. What if a third party does not confirm the deletion?**
+The shop's own places are erased and signed as usual; they are never held up. The provider is marked "pending acknowledgement" with the attempt number and the time of the next try, and a Retry button repeats the call. Each step is in the log (`vendor.deletion_requested`, `_pending`, `_acknowledged`). Show: tick the demo control, erase, see the amber "Did every place confirm?" card, press Retry. The provider here is a mock and the retry queue is simulated.
+
+**Q27. How do you stop someone erasing another person's data?**
+Erasing needs a one-time code (6 digits, 5 minutes, single use, locked after 5 wrong tries). In the demo the code is shown on screen because no SMS is sent; in real use it goes to the person's phone. The demo PIN still works for scripts, so this is a stand-in, not real verification.
+
+**Q28. How long does erasure take, and how do you know?**
+The target is under 60 seconds. The page shows the time when it finishes (under 1 second on the demo data) and the history table keeps it per request.
+
+**Q29. What does the person see afterwards?**
+A plain-words message in English, Hindi or Kannada: what was deleted, what was kept and why, the keep period, and what we cannot reach. It contains counts and place names only. The kept order records are listed on the page with their amounts and keep-until dates.
+
+**Q30. Why no tokens or per-user encryption keys, as in the original plan?**
+The shop app stores names and phones in plain text in several places we may not change. Destroying a key would not make those copies unreadable. It would help for new data and backups; that is in `DESIGN.md` section 8.
+
+## DPDP and the May 2027 date
+
+**Q31. Does this make a shop DPDP compliant?** No. It shows what the Rules ask, what the app already does, and what is missing, with a countdown to 13 May 2027 when Rules 3 and 5 to 16 start to apply. It says so on every page.
+
+**Q32. How did you check the rules?** First from a third-party copy, then re-read against the Gazette notification G.S.R. 846(E). That caught two things: Rule 8(3) also says erase after the year, and its example keeps order details even if the person deletes the account.
+
+**Q33. What is the biggest gap?** Rule 8(3). Erasing personal details on request conflicts with keeping them one year for State access purposes. We show the gap, the date, and the two options (docs/DPDP_MAPPING.md) instead of guessing.
+
+**Q34. How long do you keep order records?** The longer of 72 months after the annual-return due date for that financial year (CGST s.36) and 8 years from the order date. Each order shows both dates. The 8-year floor is our choice; other laws were not checked.
+
+**Q35. Why is analytics blocked for children when a guardian agrees?** Act s.9(3) bars tracking or behavioural monitoring of children; the exemptions in the Fourth Schedule are for clinics, schools and similar, not shops.
+
+**Q36. How does the locked store work, and who can read it?** On an erasure request after 13 May 2027, personal details are removed from every working system at once. A sealed copy (database rows and application-log lines under a year old) is encrypted with AES-256-GCM, with the key kept in a separate place. Nothing in the app can read it. Each item deletes itself one year after its transaction; when the last one goes the key is destroyed. Answering a State request is a manual legal step.
+
+**Q37. Isn't keeping data after an erasure request the opposite of privacy?** It is a trade-off the Rules force: Rule 8(3) asks shops to keep records of each transaction for a year, and its own example keeps order details even if the person deletes the account. We keep the minimum, lock it away from all use, tell the person exactly what and until when, and delete it automatically. Whether it fits a given shop is for counsel, so it is switchable.
+
+**Q38. What if sealing fails halfway?** The whole erasure rolls back and the sealed file and key are removed. A test forces a failure after sealing and checks that nothing is left and a retry works.

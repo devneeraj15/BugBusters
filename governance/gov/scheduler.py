@@ -189,8 +189,10 @@ class Scheduler:
                     "cert_id": res["cert_id"],
                 })
 
+        held = self.orchestrator.purge_holds(actor="scheduler")
         return {
             "sim_now": sim_iso,
+            "holds_purged": held["purged_items"],
             "notices_sent": len(notices_sent),
             "erased": len(erased),
             "notice_items": notices_sent,
@@ -212,7 +214,7 @@ def main() -> None:
     dm = load_datamap()
     pol = load_policy()
     runtime = Path(args.runtime_root)
-    orch = Orchestrator(store, runtime, dm)
+    orch = Orchestrator(store, runtime, dm, pol)
     sched = Scheduler(store, orch, runtime, pol)
     if args.now:
         sched.update_clock({"set": args.now})

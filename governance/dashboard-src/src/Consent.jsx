@@ -42,6 +42,28 @@ function PurposeCard({ p, onChange, onTry }) {
   );
 }
 
+function PrivacyNotice() {
+  const [n, setN] = useState(null);
+  useEffect(() => { api("/gov/api/notice").then(setN).catch(() => setN(false)); }, []);
+  if (n === null) return null;
+  if (n === false) return <Notice tone="warn">The privacy notice could not be loaded.</Notice>;
+  return (
+    <Card title="Privacy notice (draft)" aside={<Badge tone="info">Shaped on DPDP Rule 3</Badge>}>
+      <p className="muted">{n.status}</p>
+      <Details summary={n.title}>
+        <Table caption="What we use and why" head={["Use", "Details involved", "Why", "Your choice"]}
+          rows={n.purposes.map(p => [p.label, p.data.join(", "), p.why, p.optional ? "Optional: you can stop it" : "Needed to run the service"])} />
+        <p><strong>Stopping a choice.</strong> {n.withdraw}</p>
+        <p><strong>Your rights.</strong> {n.rights}</p>
+        <p><strong>Questions and grievances.</strong> {n.grievance}</p>
+        <p><strong>Complaints.</strong> {n.complaint}</p>
+        <p><strong>What we keep by law.</strong> {n.kept_by_law}</p>
+        <p className="muted">{n.other_languages}</p>
+      </Details>
+    </Card>
+  );
+}
+
 export default function Consent() {
   const { t, lang } = useT();
   const [data, setData] = useState(null);
@@ -103,6 +125,8 @@ export default function Consent() {
       )}
 
       <div className="grid">{c.purposes.map(p => <PurposeCard key={p.purpose} p={p} onChange={change} onTry={tryIt} />)}</div>
+
+      <PrivacyNotice />
 
       <Card title="Consent log" aside={<Badge tone={v.ok ? "ok" : "bad"}>{v.ok ? "Intact: " + v.length + " entries" : "Broken at entry " + v.broken_at}</Badge>}>
         <p className="muted">Every choice is written to a log in which each entry is locked to the one before it. If someone edits an old entry, this check fails and shows where.</p>

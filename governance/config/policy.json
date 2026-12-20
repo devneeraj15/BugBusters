@@ -1,35 +1,50 @@
 {
- "_assumptions": [
-  "Retention values are business choices, not legal advice.",
-  "The privacy contact is a demo address."
- ],
- "retention": {
-  "inactive_months": 12,
-  "notice_hours": 48
- },
- "breach": {
-  "threshold": 50,
-  "weights": {
-   "R-EXPORT": 50,
-   "R-BULK": 40,
-   "R-NEWACTOR": 30,
-   "R-OFFHOURS": 20,
-   "R-VELOCITY": 40
-  },
-  "bulk_rows": 50,
-  "business_hours": [
-   9,
-   18
+  "_assumptions": [
+    "Retention values are business choices, not legal advice.",
+    "The privacy contact is a demo address.",
+    "Order records: kept for the longer of (a) 72 months after the due date of the annual return for the order's financial year (CGST Act s.36, read from secondary sources) and (b) 8 years from the order date. The 8-year floor is a business choice; the income-tax and company-law periods were not checked.",
+    "Logs and personal data: DPDP Rule 8(3) (checked against the Gazette text, G.S.R. 846(E)) asks to keep them at least one year from the processing, then erase unless another law needs longer. It starts on 13 May 2027 (Rule 1(4), eighteen months after 13 Nov 2025). rule_8_3.mode is auto (on from effective_from), on or off. When on, an erasure request removes the data from every working system and seals database rows and application-log lines in a locked store until each item's date; see docs/DPDP_MAPPING.md.",
+    "grievance_response_days is a demo commitment; Rule 14(3) says the published period must not exceed 90 days."
   ],
-  "velocity_users": 30,
-  "velocity_minutes": 10,
-  "export_allowlist": [],
-  "report_due_hours": 72
- },
- "privacy_contact": "privacy@shop.example (demo address)",
- "languages": [
-  "en",
-  "hi",
-  "kn"
- ]
+  "retention": {
+    "inactive_months": 12,
+    "notice_hours": 48
+  },
+  "breach": {
+    "threshold": 50,
+    "weights": {
+      "R-EXPORT": 50,
+      "R-BULK": 40,
+      "R-NEWACTOR": 30,
+      "R-OFFHOURS": 20,
+      "R-VELOCITY": 40
+    },
+    "bulk_rows": 50,
+    "business_hours": [
+      9,
+      18
+    ],
+    "velocity_users": 30,
+    "velocity_minutes": 10,
+    "export_allowlist": [],
+    "report_due_hours": 72
+  },
+  "privacy_contact": "privacy@shop.example (demo address)",
+  "languages": [
+    "en",
+    "hi",
+    "kn"
+  ],
+  "legal_hold": {
+    "gst_retention_months": 72,
+    "orders_years": 8
+  },
+  "logs": {
+    "min_retention_days": 365
+  },
+  "grievance_response_days": 30,
+  "rule_8_3": {
+    "mode": "auto",
+    "effective_from": "2027-05-13"
+  }
 }

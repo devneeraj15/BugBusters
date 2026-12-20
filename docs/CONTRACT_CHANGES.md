@@ -46,3 +46,33 @@ a numbered entry here; P1 applies it to `contracts.py` at the next checkpoint. N
 ## Open requests
 
 None.
+
+## Demo-flow alignment (added after the Phase 1 user-flow review)
+
+- `POST /gov/api/otp/request {user_id}`: demo one-time code (6 digits, 5 minutes, single use, 5 wrong tries). The code is returned in the response because no SMS is sent. `POST /gov/api/erasure/<uid>` now accepts `otp` as an alternative to `verified_by: demo_pin` (the PIN still works for scripts).
+- Erasure response gains `duration_ms` and `vendor` (`{status: none|pending|acknowledged|holds_data, provider_holds, attempts, last_error, next_retry_at, fail_next, mock: true}`).
+- `GET /gov/api/vendor/<uid>`, `POST /gov/api/erasure/<uid>/vendor-retry` (PIN), `POST /gov/api/demo/vendor-fault {fail_next}` (PIN, demo control).
+- `GET /gov/api/lineage/<uid>` and the dry run add a sixth kind of place: `{layer: "third_party", location: "vendor:sms_provider", found, action: "vendor_delete"}` (11 places in total).
+- `GET /gov/api/erasure` requests gain `vendor_status`.
+- `GET /gov/api/erasure/<request_id>/summary?lang=en|hi|kn`: plain-words summary for the person (counts and place names only, no personal values).
+- `GET /gov/api/legal-hold/<uid>`: the order records kept for accounting and tax (order id, item, amount, status, date, keep-until).
+- Ledger event types: `vendor.deletion_requested`, `vendor.deletion_pending`, `vendor.deletion_acknowledged` (attempt number and HTTP status only).
+- `policy.json`: `legal_hold.orders_years` (8, a business assumption).
+
+## DPDP alignment
+
+- `GET /gov/api/dpdp-readiness[?as_of=YYYY-MM-DD]`: `{as_of, published, deadline: "2027-05-13", days_left, deadline_passed, timeline[], counts{built|partial|gap|not_applicable}, rules[{rule, title, in_force_from, in_force, status, build, gap, action}], source, date_note, guidance}`. 400 on a bad date.
+- `GET /gov/api/notice`: draft privacy notice shaped on Rule 3 (`purposes[{purpose,label,data[],why,optional}]`, `withdraw`, `rights`, `grievance`, `complaint`, `kept_by_law`, `grievance_days`, `status`).
+- `GET /gov/api/legal-hold/<uid>`: orders gain `gst_minimum_until` and `rule_8_3_personal_data_until`; response gains `gst_months` and `logs{min_days, text, rule_8_3_from}`.
+- Regulator draft gains `board_intimation{step_1,step_2}`, `location_of_occurrence`, `broad_facts_and_reasons`, `findings_about_person_responsible`, `remedial_measures_to_prevent_recurrence`, `intimations_to_data_principals{drafted,sent,note}`, `no_risk_threshold`. Alert drafts gain a "What we have done so far" paragraph.
+- `policy.json`: `legal_hold{gst_retention_months, orders_years}`, `logs{min_retention_days}`, `grievance_response_days`. The server refuses to start if `notice_hours` < 48, `grievance_response_days` > 90 or `min_retention_days` < 365.
+- Consent decision: new reason `minor_tracking_barred` (analytics for under-18s, guardian or not).
+
+## Rule 8(3) locked store
+
+- `GET /gov/api/hold/<uid>`: `{rule_8_3{active, mode, override, effective_from, min_days, as_of}, holds[{hold_id, request_id, sealed_at, status held|purged, items_total, items_remaining, categories{db,log}, locations, next_delete_after, last_delete_after, purged_at, integrity_ok}], note, guidance}`. Counts and dates only; sealed values are never returned.
+- `POST /gov/api/hold/purge` (PIN): deletes every sealed item whose date has passed (simulated clock); `{purged_items, holds[], as_of}`. `Scheduler.run` also does this and reports `holds_purged`.
+- `POST /gov/api/demo/rule-8-3 {mode: on|off|auto}` (PIN): demo switch; returns the state.
+- `POST /gov/api/erasure/<uid>` response gains `hold` (`null`, or `{hold_id, sealed_at, items, categories, locations, first_delete_after, last_delete_after}`). The certificate body gains `rule_8_3_hold` when a hold was made.
+- Ledger: new event `hold.purged` (hold id and counts only). New table `holds` in the governance database.
+- `policy.json`: `rule_8_3{mode: auto|on|off, effective_from}`.

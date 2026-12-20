@@ -95,6 +95,20 @@ CREATE TABLE IF NOT EXISTS outbox(
   body TEXT,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS holds(
+    hold_id TEXT PRIMARY KEY, subject_ref TEXT NOT NULL, request_id TEXT NOT NULL, sealed_at TEXT NOT NULL,
+    items_total INTEGER NOT NULL, items_remaining INTEGER NOT NULL, categories_json TEXT NOT NULL, locations_json TEXT NOT NULL,
+    next_delete_after TEXT, last_delete_after TEXT, digest TEXT NOT NULL, status TEXT NOT NULL, purged_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_holds_subject ON holds(subject_ref);
+CREATE TABLE IF NOT EXISTS vendor_acks(
+  subject_ref TEXT PRIMARY KEY,
+  request_id TEXT,
+  status TEXT NOT NULL,          -- none | pending | acknowledged
+  attempts INT DEFAULT 0,
+  last_error TEXT,
+  next_retry_at TEXT,
+  updated_at TEXT
+);
 CREATE TABLE IF NOT EXISTS sim_clock(
   id INTEGER PRIMARY KEY CHECK(id=1),
   offset_seconds INT DEFAULT 0
@@ -614,6 +628,73 @@ class Store:
             conn.close()
 
     # --- Access events, incidents, outbox ---
+
+    _HOLD_COLS = ("hold_id", "subject_ref", "request_id", "sealed_at", "items_total", "items_remaining", "categories_json",
+                  "locations_json", "next_delete_after", "last_delete_after", "digest", "status", "purged_at")
+
+    def hold_put(self, row: Dict[str, Any]) -> None:
+        with self.write_lock:
+            conn = self._connect()
+            try:
+                conn.execute("INSERT OR REPLACE INTO holds(%s) VALUES (%s)" % (", ".join(self._HOLD_COLS), ", ".join("?" * len(self._HOLD_COLS))),
+                             tuple(row[c] for c in self._HOLD_COLS))
+                conn.commit()
+            finally:
+                conn.close()
+
+    def hold_list(self, subject_ref: Optional[str] = None, status: Optional[str] = None):
+        sql, args = "SELECT * FROM holds WHERE 1=1", []
+        if subject_ref:
+            sql += " AND subject_ref=?"; args.append(subject_ref)
+        if status:
+            sql += " AND status=?"; args.append(status)
+        conn = self._connect()
+        try:
+            return [dict(r) for r in conn.execute(sql + " ORDER BY sealed_at, hold_id", args).fetchall()]
+        finally:
+            conn.close()
+
+    def hold_update(self, hold_id: str, **fields: Any) -> None:
+        bad = set(fields) - set(self._HOLD_COLS)
+        if bad:
+            raise ValueError("unknown hold column: %s" % sorted(bad))
+        with self.write_lock:
+            conn = self._connect()
+            try:
+                conn.execute("UPDATE holds SET %s WHERE hold_id=?" % ", ".join("%s=?" % k for k in fields), (*fields.values(), hold_id))
+                conn.commit()
+            finally:
+                conn.close()
+
+    def hold_delete(self, hold_id: str) -> None:
+        with self.write_lock:
+            conn = self._connect()
+            try:
+                conn.execute("DELETE FROM holds WHERE hold_id=?", (hold_id,))
+                conn.commit()
+            finally:
+                conn.close()
+
+    def vendor_get(self, subject_ref: str) -> Optional[Dict[str, Any]]:
+        conn = self._connect()
+        try:
+            row = conn.execute("SELECT * FROM vendor_acks WHERE subject_ref=?", (subject_ref,)).fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+    def vendor_put(self, subject_ref: str, request_id: Optional[str], status: str, attempts: int,
+                   last_error: Optional[str], next_retry_at: Optional[str], updated_at: str) -> None:
+        with self.write_lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "INSERT OR REPLACE INTO vendor_acks(subject_ref, request_id, status, attempts, last_error, next_retry_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (subject_ref, request_id, status, attempts, last_error, next_retry_at, updated_at))
+                conn.commit()
+            finally:
+                conn.close()
 
     def record_access_event(self, event: Dict[str, Any]) -> None:
         with self.write_lock:
