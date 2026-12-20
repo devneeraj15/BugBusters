@@ -70,6 +70,7 @@ export default function LandingPage({ lang, setLang, session, onNavigate, onQuic
       <div className="guidance-strip landing-guidance" role="note">
         <Icon name="info" size={14} />
         <span>{GUIDANCE}{FIXTURES ? " (Sample data: a synthetic server runs in your browser; nothing leaves this tab.)" : ""}</span>
+        <Badge tone={FIXTURES ? "warn" : "ok"}>{FIXTURES ? "STATIC DEMO MODE" : "LIVE BACKEND"}</Badge>
       </div>
 
       <main>

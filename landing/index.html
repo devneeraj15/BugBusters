@@ -100,7 +100,31 @@ body.on .sg.on{opacity:1}
 .legend{position:absolute;left:14px;bottom:12px;display:flex;gap:14px;flex-wrap:wrap;color:#b9c8ec;font-size:12px}
 .legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .foot{grid-column:1/-1;font-size:12px;color:var(--mute);max-width:980px;line-height:1.5}
-@media(max-width:980px){.wrap{grid-template-columns:1fr;padding:18px 16px}.stage{position:relative;top:0;height:54vh;order:-1}.switch .lab,.steps{display:none}header.top{padding:10px 14px}.search{grid-template-columns:1fr}}
+.mode-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:11.5px;font-weight:700;letter-spacing:.03em;border:1px solid #fde68a;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
+.mode-pill i{width:7px;height:7px;border-radius:50%;background:#d97706}
+.mode-pill.live{border-color:var(--teal-bd);background:var(--teal-bg);color:var(--teal)}
+.mode-pill.live i{background:#059669;box-shadow:0 0 0 3px rgba(5,150,105,.18)}
+.sms-mock-tag{display:inline-block;padding:2px 8px;border-radius:99px;background:#fff;border:1px solid #fde68a;color:var(--warn);font-size:11px;font-weight:700;margin-left:6px}
+.leak-timer{font:700 18px ui-monospace,Consolas,monospace;color:var(--bad);font-variant-numeric:tabular-nums;margin:4px 0 6px}
+.leak-alert-tabs{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}
+.leak-alert-tabs button{padding:3px 10px;border-radius:99px;background:#fff;border:1px solid #fde68a;color:var(--ink2);font:inherit;font-size:12px;cursor:pointer}
+.leak-alert-tabs button.on{background:var(--warn);border-color:var(--warn);color:#fff;font-weight:700}
+.leak-preview{margin:6px 0 0;padding:9px 11px;border-radius:8px;background:#fff;border:1px solid #fde68a;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--ink2);max-height:150px;overflow:auto}
+.proof-card summary{cursor:pointer;font-weight:700;font-size:14.5px;color:var(--ink);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.proof-card summary::-webkit-details-marker{display:none}
+.proof-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}
+.proof-cell{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:11.5px}
+.proof-cell b{display:block;font-size:11px;color:var(--mute);margin-bottom:2px}
+.proof-cell span{font:700 13px ui-monospace,Consolas,monospace;color:var(--ink)}
+.proof-cell.zero span{color:var(--teal)}
+.rcpt-pre{margin:8px 0;padding:10px;border-radius:9px;background:var(--paper2);border:1px solid var(--line);font:11.2px/1.4 ui-monospace,Consolas,monospace;max-height:190px;overflow:auto;white-space:pre-wrap;word-break:break-all;color:var(--ink2)}
+.verdict{margin-top:8px;padding:8px 11px;border-radius:8px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--paper)}
+.verdict.ok{background:var(--teal-bg);border-color:var(--teal-bd);color:var(--teal)}
+.verdict.bad{background:var(--bad-bg);border-color:var(--bad-bd);color:var(--bad)}
+.btn.small{padding:6px 11px;font-size:12.5px;border-radius:8px}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff;box-shadow:none}
+.scope-note{margin-top:9px;font-size:11.5px;line-height:1.45;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:980px){.wrap{grid-template-columns:1fr;padding:18px 16px}.stage{position:relative;top:0;height:54vh;order:-1}.switch .lab,.steps,.mode-pill{display:none}header.top{padding:10px 14px}.search{grid-template-columns:1fr}.proof-grid{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -109,6 +133,7 @@ body.on .sg.on{opacity:1}
   <a class="brand" href="#"><span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg></span><span><b>ConsentMesh</b><small data-i="tag">Privacy Governance Sidecar</small></span></a>
   <nav class="steps" aria-label="Pages"><span class="on" data-i="nav1">1 · The story</span><a href="app/" data-p2 data-i="nav2">2 · 3D database tour</a><a href="app/#/auth" data-p3 data-i="nav3">3 · Sign in</a></nav>
   <div class="ctl">
+    <span class="mode-pill" id="mode-badge" title="Backend connection status"><i></i><span id="mode-txt">STATIC DEMO MODE</span></span>
     <span class="hint" data-i="hint">Turn it on →</span>
     <button class="lang" id="lang" aria-label="Switch language">हिन्दी</button>
     <label class="switch"><input type="checkbox" id="sw" role="switch" aria-checked="false"><span class="lab" id="swlab" data-i="sw_off">Without ConsentMesh</span><i></i></label>
@@ -149,11 +174,52 @@ body.on .sg.on{opacity:1}
         <div class="pur" id="pur"></div><div class="chip" id="chip" style="opacity:0"></div></div>
       <div class="card"><h3 data-i="e_h">Erase a customer (sample: Ananya)</h3>
         <div class="er" id="er"></div>
-        <div class="cert" id="cert"><div style="font-size:26px">✔</div><div><b data-i="e_cert">Signed certificate</b><span data-i="e_cert2">No personal data inside. Anyone can verify it.</span></div></div>
-        <div class="cta" style="margin-top:10px"><button class="btn ghost" id="replay" data-i="replay">Replay</button><span class="small" data-i="e_note">Real build: about a second on synthetic data. Target: under 60 s.</span></div></div>
-      <div class="card alert" id="alert"><h3 data-i="a_h">⚠ Leak spotted at 7:11 a.m.</h3>
-        <div class="small" data-i="a_t">A staff account exported 500 customers. Plain-words alerts are drafted for each person, and the Board report starts its 72-hour clock.</div>
-        <div class="langs"><span>English</span><span>हिन्दी</span><span>ಕನ್ನಡ</span></div></div>
+        <div class="cert" id="cert"><div style="font-size:26px">✔</div><div><b data-i="e_cert">Signed certificate</b><span id="cert-sub" data-i="e_cert2">No personal data inside. Anyone can verify it.</span></div></div>
+        <div class="cta" style="margin-top:10px">
+          <button class="btn small" id="live-erase-btn" style="display:none">Erase Ananya (Live)</button>
+          <button class="btn ghost small" id="replay" data-i="replay">Replay</button>
+          <span class="small" id="e-meta" data-i="e_note">Real build: about a second on synthetic data. Target: under 60 s.</span>
+        </div></div>
+      <div class="card alert" id="alert"><h3 data-i="a_h">⚠ Leak spotted at 7:11 a.m.<span class="sms-mock-tag">SMS: Mocked</span></h3>
+        <div class="small" id="leak-desc" data-i="a_t">A staff account exported 500 customers. Plain-words alerts are drafted for each person, and the Board report starts its 72-hour clock.</div>
+        <div id="leak-live-box" style="display:none;margin-top:8px">
+          <div class="leak-timer" id="leak-timer">72:00:00 remaining</div>
+          <div class="small" id="leak-file"></div>
+          <div class="leak-alert-tabs" id="leak-tabs">
+            <button type="button" class="on" data-ll="en">English</button>
+            <button type="button" data-ll="hi">हिन्दी</button>
+            <button type="button" data-ll="kn">ಕನ್ನಡ</button>
+          </div>
+          <pre class="leak-preview" id="leak-preview"></pre>
+        </div>
+        <div class="cta" style="margin-top:8px">
+          <button class="btn small danger" id="live-leak-btn" style="display:none">Simulate 500-Row Leak (Live)</button>
+          <div class="langs" id="leak-static-langs"><span>English</span><span>हिन्दी</span><span>ಕನ್ನಡ</span></div>
+        </div></div>
+      <div class="card proof-card" id="live-proof-card" style="display:none">
+        <details id="proof-details" open>
+          <summary>
+            <span>Live Proof / Judge Verification</span>
+            <span class="mode-pill live" style="font-size:10.5px;padding:3px 8px"><i></i>Ed25519 + Zero-PII</span>
+          </summary>
+          <div class="proof-grid" id="proof-grid">
+            <div class="proof-cell"><b>SQLite rows</b><span id="pf-sql">-</span></div>
+            <div class="proof-cell"><b>KV Cache keys</b><span id="pf-cache">-</span></div>
+            <div class="proof-cell"><b>Export rows</b><span id="pf-exp">-</span></div>
+            <div class="proof-cell"><b>Activity log</b><span id="pf-log">-</span></div>
+          </div>
+          <pre class="rcpt-pre" id="rcpt-pre">Run "Erase Ananya (Live)" to generate a signed Ed25519 receipt with zero raw PII.</pre>
+          <div class="cta" style="margin-top:8px">
+            <button type="button" class="btn small" id="btn-verify-ok">Verify Genuine Receipt</button>
+            <button type="button" class="btn small danger" id="btn-verify-tamper">Simulate Tamper (flip 1 field)</button>
+            <button type="button" class="btn ghost small" id="btn-reset-demo">Reset Demo Data</button>
+          </div>
+          <div class="verdict" id="proof-verdict" style="display:none" role="status"></div>
+          <div class="scope-note">
+            <strong>Sidecar Scope:</strong> Production zero-code integration uses a reverse proxy/gateway + DB triggers or CDC + store adapter registry. This prototype runs the orchestrator directly against local synthetic stores. Synthetic data · SMS: mocked · Guidance only, not legal advice.
+          </div>
+        </details>
+      </div>
       <div class="card next"><h3 data-i="n_h">Next: see how the databases are handled, in 3D</h3>
         <div class="small" data-i="n_t">Page 2 shows the real storage places as 3D databases. Open it, then press “Explore 3D Before vs After”.</div>
         <div class="cta" style="margin-top:10px"><a class="btn blue" href="app/" data-p2 data-i="n_btn">Open page 2: 3D database tour →</a></div></div>
@@ -170,6 +236,7 @@ body.on .sg.on{opacity:1}
   <div class="foot" data-i="foot">Sample data throughout. Times marked “real build” come from our demo on synthetic data. Guidance only: this does not make any organisation legally compliant and is not legal advice. The SMS provider in the demo is a mock.</div>
 </div>
 
+<script src="assets/js/api_mode.js"></script>
 <script>
 "use strict";
 const T={en:{tag:"Privacy Governance Sidecar",nav1:"1 · The story",nav2:"2 · 3D database tour",nav3:"3 · Sign in",hint:"Turn it on →",sw_off:"Without ConsentMesh",sw_on:"With ConsentMesh",
@@ -373,9 +440,175 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 // Page 2 lives at app/ on the hosted site, and on the local demo server when this file is opened from disk.
-const P2=location.protocol==="file:"?"http://127.0.0.1:8000/gov/":"app/";
+const P2=location.protocol==="file:"?"http://127.0.0.1:8000/gov/":(location.pathname.startsWith("/story")?"/gov/":"app/");
 document.querySelectorAll("a[data-p2]").forEach(a=>{a.href=P2});
 document.querySelectorAll("a[data-p3]").forEach(a=>{a.href=P2+"#/auth"});
 applyLang();requestAnimationFrame(frame);
+
+/* ---------- Live Backend Hook (additive; gracefully inactive in static mode) ---------- */
+(async function initLiveBridge(){
+  const api=window.ConsentMeshLive;
+  if(!api)return;
+  const st=await api.detect();
+  const badge=$("mode-badge"),txt=$("mode-txt");
+  if(!st.live){
+    badge.classList.remove("live");txt.textContent="STATIC DEMO MODE";
+    return;
+  }
+  badge.classList.add("live");txt.textContent="LIVE BACKEND";
+  $("live-proof-card").style.display="block";
+  $("live-erase-btn").style.display="inline-block";
+  $("live-leak-btn").style.display="inline-block";
+  $("leak-static-langs").style.display="none";
+  $("alert").classList.add("show");
+
+  const PURPOSE_MAP=[null,"analytics","marketing_sms","marketing_email"];
+  let liveBefore=null,latestReceipt=null,leakAlerts=null,leakLang="en",leakDeadlineMs=0,leakTickId=null;
+
+  function renderCounts(beforeC,afterC){
+    const pairs=[["pf-sql","sqlite_rows"],["pf-cache","cache_keys"],["pf-exp","export_csv_rows"],["pf-log","log_lines"]];
+    pairs.forEach(([elId,key])=>{
+      const el=$(elId),cell=el.parentElement;
+      const b=beforeC?beforeC[key]:"-";
+      if(afterC){el.textContent=b+" → "+afterC[key];cell.classList.toggle("zero",afterC[key]===0)}
+      else{el.textContent=String(b);cell.classList.remove("zero")}
+    });
+  }
+
+  function showVerdict(ok,text){
+    const v=$("proof-verdict");v.style.display="block";
+    v.className="verdict "+(ok?"ok":"bad");v.textContent=text;
+  }
+
+  async function refreshLiveState(){
+    try{
+      const [loc,con,rcpts]=await Promise.all([api.getLocations("Ananya"),api.getConsent("Ananya"),api.getReceipts()]);
+      liveBefore=loc.counts;
+      if(rcpts.receipts&&rcpts.receipts.length){
+        latestReceipt=rcpts.receipts[0];
+        $("rcpt-pre").textContent=JSON.stringify(latestReceipt,null,2);
+        const tv=latestReceipt.targets_verified||{};
+        renderCounts(
+          {sqlite_rows:tv.sqlite?.before_count??liveBefore.sqlite_rows,cache_keys:tv.cache?.before_count??liveBefore.cache_keys,export_csv_rows:tv.export_file?.before_count??liveBefore.export_csv_rows,log_lines:tv.activity_log?.before_count??liveBefore.log_lines},
+          liveBefore
+        );
+      }else{
+        renderCounts(liveBefore,null);
+      }
+      // Sync toggle buttons with SQLite consent state
+      const byP={};(con.purposes||[]).forEach(p=>{byP[p.purpose]=p.state});
+      document.querySelectorAll("#pur .pr").forEach((row,i)=>{
+        const key=PURPOSE_MAP[i];if(!key)return;
+        const bs=row.querySelectorAll("button"),a=bs[0],s=bs[1];
+        const granted=byP[key]==="granted";
+        a.classList.toggle("act",granted);s.classList.toggle("act",!granted);
+        const write=async allow=>{
+          try{
+            const res=await api.setConsent("Ananya",key,allow?"grant":"withdraw");
+            a.classList.toggle("act",allow);s.classList.toggle("act",!allow);
+            const c=$("chip");c.style.opacity=1;
+            c.textContent="#"+res.seq+" · SQLite "+res.state+" · "+String(res.hash||"").slice(0,12)+"…";
+          }catch(e){showVerdict(false,"Consent update failed: "+e.message)}
+        };
+        a.onclick=()=>write(true);s.onclick=()=>write(false);
+      });
+    }catch(e){
+      console.warn("ConsentMesh live refresh skipped:",e);
+    }
+  }
+
+  $("live-erase-btn").onclick=async()=>{
+    const btn=$("live-erase-btn");btn.disabled=true;btn.textContent="Erasing…";
+    try{
+      const r=await api.erase("Ananya");
+      latestReceipt=r.receipt;
+      renderCounts(r.before,r.after);
+      $("rcpt-pre").textContent=JSON.stringify(latestReceipt,null,2);
+      runEraseInstant();
+      $("cert-sub").textContent=r.receipt.receipt_id+" · "+r.elapsed_ms+" ms · SMS: "+r.sms_provider.status;
+      $("e-meta").textContent="Live erase completed in "+r.elapsed_ms+" ms · 0 erasable records remain · SMS: mocked";
+      showVerdict(true,"Erased Ananya across live stores in "+r.elapsed_ms+" ms. Receipt ready to verify.");
+    }catch(e){
+      if(e.status===409&&e.data&&e.data.receipt){
+        latestReceipt=e.data.receipt;
+        $("rcpt-pre").textContent=JSON.stringify(latestReceipt,null,2);
+        runEraseInstant();
+        showVerdict(true,"Ananya was already erased. Showing stored receipt ("+latestReceipt.receipt_id+"). Click Reset Demo Data to run again.");
+      }else{
+        showVerdict(false,"Erase failed: "+e.message);
+      }
+    }finally{btn.disabled=false;btn.textContent="Erase Ananya (Live)"}
+  };
+
+  function tickLeakClock(){
+    if(!leakDeadlineMs)return;
+    const rem=Math.max(0,Math.floor((leakDeadlineMs-Date.now())/1000));
+    const h=Math.floor(rem/3600),m=Math.floor((rem%3600)/60),s=rem%60;
+    $("leak-timer").textContent=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")+" remaining (72h Board clock)";
+  }
+
+  $("live-leak-btn").onclick=async()=>{
+    const btn=$("live-leak-btn");btn.disabled=true;btn.textContent="Simulating…";
+    try{
+      const r=await api.simulateLeak();
+      leakAlerts=r.alerts;leakDeadlineMs=Date.parse(r.deadline_utc);
+      $("leak-live-box").style.display="block";
+      $("leak-file").textContent="Staged "+r.affected_count+" synthetic rows → "+r.staging_file+" · Score "+r.score+" ("+r.severity+") · SMS: "+r.sms_provider.status;
+      $("leak-preview").textContent=leakAlerts[leakLang]||leakAlerts.en;
+      tickLeakClock();
+      if(leakTickId)clearInterval(leakTickId);
+      leakTickId=setInterval(tickLeakClock,1000);
+    }catch(e){showVerdict(false,"Leak simulation failed: "+e.message)}
+    finally{btn.disabled=false;btn.textContent="Simulate 500-Row Leak (Live)"}
+  };
+
+  document.querySelectorAll("#leak-tabs button").forEach(b=>{
+    b.onclick=()=>{
+      leakLang=b.dataset.ll;
+      document.querySelectorAll("#leak-tabs button").forEach(x=>x.classList.toggle("on",x===b));
+      if(leakAlerts)$("leak-preview").textContent=leakAlerts[leakLang]||leakAlerts.en;
+    };
+  });
+
+  $("btn-verify-ok").onclick=async()=>{
+    if(!latestReceipt){showVerdict(false,"Erase Ananya first to generate a receipt.");return}
+    try{
+      const v=await api.verifyReceipt(latestReceipt);
+      showVerdict(v.valid,(v.valid?"VALID: ":"INVALID: ")+v.reason+" [sig="+v.signature_ok+", zero_pii="+v.zero_pii_ok+", chain="+v.chain_ok+"]");
+    }catch(e){showVerdict(false,"Verify error: "+e.message)}
+  };
+
+  $("btn-verify-tamper").onclick=async()=>{
+    if(!latestReceipt){showVerdict(false,"Erase Ananya first to generate a receipt.");return}
+    try{
+      const fake=JSON.parse(JSON.stringify(latestReceipt));
+      fake.elapsed_ms=Number(fake.elapsed_ms||0)+999.9;
+      const v=await api.verifyReceipt(fake);
+      showVerdict(false,(v.valid?"UNEXPECTED VALID":"INVALID / TAMPERED")+": flipped elapsed_ms (+999.9) → "+v.reason+" [sig="+v.signature_ok+", zero_pii="+v.zero_pii_ok+", chain="+v.chain_ok+"]");
+    }catch(e){showVerdict(false,"Tamper check error: "+e.message)}
+  };
+
+  $("btn-reset-demo").onclick=async()=>{
+    const btn=$("btn-reset-demo");btn.disabled=true;btn.textContent="Resetting…";
+    try{
+      const r=await api.resetDemo();
+      latestReceipt=null;resetErase();
+      $("rcpt-pre").textContent="Stores reset in "+r.reset_ms+" ms. Run \"Erase Ananya (Live)\" to generate a new receipt.";
+      $("cert-sub").textContent=T[lang].e_cert2;
+      $("e-meta").textContent=T[lang].e_note;
+      $("leak-live-box").style.display="none";
+      if(leakTickId){clearInterval(leakTickId);leakTickId=null}
+      await refreshLiveState();
+      showVerdict(true,"Demo reset in "+r.reset_ms+" ms. All synthetic stores re-seeded cleanly.");
+    }catch(e){showVerdict(false,"Reset failed: "+e.message)}
+    finally{btn.disabled=false;btn.textContent="Reset Demo Data"}
+  };
+
+  // Re-bind live consent handlers whenever the user switches EN/HI
+  const origLangClick=$("lang").onclick;
+  $("lang").onclick=()=>{origLangClick();refreshLiveState()};
+  sw.addEventListener("change",()=>{if(sw.checked)refreshLiveState()});
+  await refreshLiveState();
+})();
 </script>
 </body></html>

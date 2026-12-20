@@ -11,6 +11,7 @@ from . import breach_rules, identity, notices, policy as policy_mod
 from .api import ApiRouter
 from .contracts import GUIDANCE_NOTICE
 from . import vendor as vendor_mod
+from .live_demo import LiveDemoRouter, cors_headers_for
 from .store import Store
 
 EXPECTED_APP_SHA256 = "4d2e138f3db7a4ce809eb064cdaac0192f4f7a3db9578056157f48f5e7430a18"
@@ -143,13 +144,31 @@ def make_governed_handler(
 
     app_module.q = wrapped_q
     app_module.log = wrapped_log
+    live_router = LiveDemoRouter(
+        store=store,
+        orchestrator=router.orchestrator,
+        scheduler=router.scheduler,
+        datamap=router.datamap,
+        policy_cfg=policy_cfg,
+        runtime_root=runtime_root,
+        app_module=app_module,
+    )
 
     class GovernedH(app_module.H):
         def _actor(self) -> str:
             return (self.headers.get("X-Actor") or "").strip() or "unknown"
 
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            for k, v in cors_headers_for(self.headers.get("Origin")).items():
+                self.send_header(k, v)
+            self.end_headers()
+
         def do_GET(self) -> None:
             clean_path = self.path.split("?")[0]
+            if live_router.matches_get(clean_path):
+                live_router.handle_get(self)
+                return
             if clean_path == "/" and "text/html" in (self.headers.get("Accept") or ""):
                 self.send_response(302)
                 self.send_header("Location", "/gov/")
@@ -185,6 +204,9 @@ def make_governed_handler(
 
         def do_POST(self) -> None:
             clean_path = self.path.split("?")[0]
+            if live_router.matches_post(clean_path):
+                live_router.handle_post(self)
+                return
             if clean_path.startswith("/gov/"):
                 router.handle_post(self)
                 return

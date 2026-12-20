@@ -114,6 +114,15 @@ CREATE TABLE IF NOT EXISTS sim_clock(
   offset_seconds INT DEFAULT 0
 );
 INSERT OR IGNORE INTO sim_clock(id, offset_seconds) VALUES (1, 0);
+CREATE TABLE IF NOT EXISTS live_receipts(
+  receipt_id TEXT PRIMARY KEY,
+  cert_id TEXT,
+  prev_receipt_hash TEXT,
+  receipt_hash TEXT UNIQUE,
+  body_json TEXT,
+  signature_b64 TEXT,
+  created_at TEXT
+);
 """
 
 
@@ -905,3 +914,100 @@ class Store:
                 raise
             finally:
                 conn.close()
+
+    # --- Live demo Ed25519 receipts & repeatable reset ---
+
+    def latest_live_receipt_hash(self) -> str:
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT receipt_hash FROM live_receipts ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            return row["receipt_hash"] if row else ("0" * 64)
+        finally:
+            conn.close()
+
+    def save_live_receipt(
+        self,
+        receipt_id: str,
+        cert_id: str,
+        prev_receipt_hash: str,
+        receipt_hash: str,
+        body: Dict[str, Any],
+        signature_b64: str,
+        created_at: str,
+    ) -> None:
+        with self.write_lock:
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute(
+                    "INSERT OR REPLACE INTO live_receipts("
+                    "receipt_id, cert_id, prev_receipt_hash, receipt_hash, body_json, signature_b64, created_at"
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        receipt_id,
+                        cert_id,
+                        prev_receipt_hash,
+                        receipt_hash,
+                        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
+                        signature_b64,
+                        created_at,
+                    ),
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.close()
+
+    def get_live_receipt(self, receipt_id: str) -> Optional[Dict[str, Any]]:
+        conn = self._connect()
+        try:
+            row = conn.execute(
+                "SELECT receipt_id, cert_id, prev_receipt_hash, receipt_hash, body_json, signature_b64, created_at "
+                "FROM live_receipts WHERE receipt_id=?",
+                (receipt_id,),
+            ).fetchone()
+            if not row:
+                return None
+            return {
+                **json.loads(row["body_json"]),
+                "receipt_hash": row["receipt_hash"],
+                "signature_b64": row["signature_b64"],
+                "public_key_b64": self.public_key_b64,
+                "key_fingerprint": self.key_fingerprint,
+                "_stored_prev_hash": row["prev_receipt_hash"],
+            }
+        finally:
+            conn.close()
+
+    def list_live_receipts(self, limit: int = 20) -> List[Dict[str, Any]]:
+        conn = self._connect()
+        try:
+            rows = conn.execute(
+                "SELECT receipt_hash, body_json, signature_b64 FROM live_receipts ORDER BY rowid DESC LIMIT ?",
+                (max(1, min(int(limit), 100)),),
+            ).fetchall()
+            return [
+                {
+                    **json.loads(r["body_json"]),
+                    "receipt_hash": r["receipt_hash"],
+                    "signature_b64": r["signature_b64"],
+                    "public_key_b64": self.public_key_b64,
+                    "key_fingerprint": self.key_fingerprint,
+                }
+                for r in rows
+            ]
+        finally:
+            conn.close()
+
+    def reset_all(self) -> None:
+        """Wipe governance DB state and re-create schema while keeping persisted Ed25519 keys."""
+        with self.write_lock:
+            for suffix in ("", "-wal", "-shm", "-journal"):
+                p = Path(str(self.db_path) + suffix)
+                if p.exists():
+                    p.unlink()
+            self._init_db()

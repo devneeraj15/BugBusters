@@ -41,13 +41,14 @@ jobs:
       - name: Bundle synthetic fixtures and Pages files
         run: |
           D=governance/dashboard-src/dist-pages
-          mkdir -p "$D/fixtures" "$D/app"
+          mkdir -p "$D/fixtures" "$D/app" "$D/assets/js"
           cp governance/fixtures/*.json "$D/fixtures/"
           touch "$D/.nojekyll"
           # Pages 2 and 3 (the React app) live under app/; page 1 (the story) is the site root.
           mv "$D/index.html" "$D/app/index.html"
           cp "$D/app/index.html" "$D/404.html"
           cp landing/index.html "$D/index.html"
+          cp landing/assets/js/api_mode.js "$D/assets/js/api_mode.js"
 
       - name: Publish gh-pages branch
         env:

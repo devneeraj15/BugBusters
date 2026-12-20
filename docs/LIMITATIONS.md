@@ -24,6 +24,7 @@ This list is also shown in the dashboard and printed (as `not_covered`) in every
 | Separate demo guardian PIN (`guardian_pin`) for a minor's guardian check. The person using the page cannot declare a guardian in the request body, but the PIN is also a constant | A real guardian verification flow |
 | Consent and erasure events are always recorded with the actor `data_principal`. For staff reads, the actor comes from the `X-Actor` request header, which any caller can set | Real staff identity |
 | Server binds to `127.0.0.1` by default. Use `--host 0.0.0.0` only on a trusted network | Authentication, TLS, network controls |
+| Live-demo bridge endpoints (`/api/demo/reset`, `/api/consent/<id>`, `/api/erase/<id>`, `/api/demo/simulate-leak`) accept unauthenticated loopback/CORS demo calls for judge walkthroughs; outbound SMS is mocked (`sms_provider: "mocked"`) | Per-user SSO/MFA, RBAC, signed webhooks, and real SMS gateway |
 | Simulated clock for retention | Real time and a background job |
 | Privacy contact is a demo address | A monitored mailbox |
 
