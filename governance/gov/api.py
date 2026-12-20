@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
-from . import certificate, identity, lineage, notices, policy as policy_mod, vendor
+from . import certificate, dpdp, identity, lineage, notices, policy as policy_mod, vendor
 from .contracts import GUIDANCE_NOTICE, USER_TOGGLEABLE
 from .orchestrator import Orchestrator, safe_identifier_set
 from .scheduler import Scheduler
@@ -56,6 +56,7 @@ class ApiRouter:
         self.orchestrator = orchestrator
         self.scheduler = scheduler
         self.datamap = datamap
+        policy_mod.validate_policy(policy_cfg)
         self.policy_cfg = policy_cfg
         self.runtime_root = Path(runtime_root)
         self.dashboard_dir = Path(dashboard_dir)
@@ -134,7 +135,9 @@ class ApiRouter:
             return False
 
     def _legal_hold(self, uid: str) -> Dict[str, Any]:
-        years = int((self.policy_cfg.get("legal_hold") or {}).get("orders_years", 8))
+        lh = self.policy_cfg.get("legal_hold") or {}
+        years = int(lh.get("orders_years", 8))
+        gst_months = int(lh.get("gst_retention_months", 72))
         conn = sqlite3.connect(self.runtime_root / "shop.db", timeout=10.0)
         conn.row_factory = sqlite3.Row
         try:
@@ -143,19 +146,30 @@ class ApiRouter:
             conn.close()
         orders = []
         for r in rows:
-            until = None
+            until = gst = rule83 = None
             try:
-                d = date.fromisoformat(str(r["created_at"])[:10])
-                try:
-                    until = d.replace(year=d.year + years).isoformat()
-                except ValueError:
-                    until = d.replace(year=d.year + years, day=28).isoformat()
+                rule83 = policy_mod.rule_8_3_until(r["created_at"], self.policy_cfg)
+                p = policy_mod.legal_hold_until(r["created_at"], self.policy_cfg)
+                until, gst = p["keep_until"], p["gst_until"]
             except ValueError:
                 pass
             orders.append({"id": r["id"], "item": r["item"], "amount": r["amount"], "status": r["status"],
-                           "created_at": r["created_at"], "keep_until": until})
-        return {"user_id": uid, "years": years, "count": len(orders), "total": sum(o["amount"] or 0 for o in orders), "orders": orders,
-                "basis": "Kept for accounting and tax. The %d-year period is a business choice for the demo, not legal advice." % years,
+                           "created_at": r["created_at"], "keep_until": until, "gst_minimum_until": gst,
+                           "rule_8_3_personal_data_until": rule83})
+        log_days = int((self.policy_cfg.get("logs") or {}).get("min_retention_days", 365))
+        return {"user_id": uid, "years": years, "gst_months": gst_months, "count": len(orders),
+                "total": sum(o["amount"] or 0 for o in orders), "orders": orders,
+                "basis": ("Kept for accounting and tax. Under the GST law (CGST Act section 36) books and records are kept until %d months "
+                          "after the due date of the annual return for that financial year. This shop keeps each order for the longer of "
+                          "that and %d years from the order date. The %d-year floor is a business choice, and income-tax and company-law "
+                          "periods were not checked. Not legal advice." % (gst_months, years, years)),
+                "logs": {"min_days": log_days,
+                         "text": ("Access records hold only IDs, never a name or phone. They are kept at least %d days from the event. "
+                                  "From 13 May 2027, Rule 8(3) of the DPDP Rules asks for personal data, traffic data and logs of each processing to "
+                                  "be kept for at least a year (for State access purposes), then erased unless another law needs longer. Its own "
+                                  "example keeps order details and personal data for a year even if the person deletes the account. Today an erasure "
+                                  "request blanks personal fields at once; see the readiness tab for the decision this needs." % log_days),
+                         "rule_8_3_from": "2027-05-13"},
                 "guidance": GUIDANCE_NOTICE}
 
     def _minors_summary(self) -> Dict[str, Any]:
@@ -370,6 +384,20 @@ class ApiRouter:
                 self._send_json(handler, 404, {"error": "user not found"})
                 return
             self._send_json(handler, 200, self._legal_hold(sub[1]))
+            return
+
+        if sub == ["dpdp-readiness"]:
+            raw = qs.get("as_of", [None])[0]
+            try:
+                as_of = date.fromisoformat(raw) if raw else date.today()
+            except ValueError:
+                self._send_json(handler, 400, {"error": "as_of must be YYYY-MM-DD"})
+                return
+            self._send_json(handler, 200, dpdp.readiness(self.policy_cfg, as_of))
+            return
+
+        if sub == ["notice"]:
+            self._send_json(handler, 200, notices.consent_notice(self.policy_cfg))
             return
 
         if len(sub) == 2 and sub[0] == "vendor":

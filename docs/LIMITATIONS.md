@@ -57,6 +57,15 @@ This list is also shown in the dashboard and printed (as `not_covered`) in every
 
 - **The SMS provider is a mock** (`gov/vendor.py`, a JSON file under `data/vendor/`). It holds a contact only after a marketing text is allowed. Its 503 is a demo switch, and the retry queue is simulated: the next automatic try is shown, but a person presses Retry. A real provider's deletion API, authentication and delivery guarantees were not checked.
 - **The one-time code is a demo stand-in.** The server shows the code on screen because no SMS is sent. The demo PIN still works for scripts, so this is not real verification.
-- **Keep period for orders (8 years from each order date) is a business choice for the demo,** not legal advice. No specific tax rule was checked.
+- **Keep period for orders** is the longer of 72 months after the due date of the annual return for the order's financial year (CGST Act s.36, read from secondary sources, not the Act itself) and 8 years from the order date (a business floor). Income-tax and company-law periods were not checked, and a pending appeal or investigation extends the GST period. Confirm with a chartered accountant.
 - **The plain-words summaries are drafts.** The Hindi and Kannada text needs a fluent reviewer.
 - **Not built, on purpose:** tokenization and per-user key destruction. The seed data is already plaintext, so destroying a key would not make it unreadable.
+
+## DPDP alignment (built around 13 May 2027)
+
+- **Not a compliance certificate.** The readiness tab compares the build with the Rules; it does not make a shop compliant. The rule text was read from the Gazette PDF (G.S.R. 846(E), 13 Nov 2025) supplied by the project owner. Counting "eighteen months after" 13 Nov 2025 as 13 May 2027 is a reading to confirm with counsel.
+- **Known gap, Rule 8(3):** the Rules ask for personal data and logs of each processing to be kept at least one year (for State access purposes), then erased; their own example keeps order details and personal data for a year even if the person deletes the account. Today an erasure request blanks personal fields on orders at once. Closing the gap means a locked one-year store and automatic deletion, which changes the erasure promise and certificate. Not built; needs a decision with counsel.
+- **Children:** the guardian check is a demo PIN. Rule 10 asks for checks against reliable identity and age details or a virtual token. Analytics is always blocked for under-18s (Act s.9(3)); whether guardian-approved SMS marketing counts as "targeted advertising directed at children" is a legal question, so that rule is unchanged.
+- **Notice:** the draft privacy notice is English only. Access to a copy, correction and nominating someone (Rule 14) are not built.
+- **Security (Rule 6):** no encryption, masking or tokens, because the seed app stores plain text; the demo PIN is not access control.
+- **Third Schedule:** the 3-year inactivity rule applies only to e-commerce or social media with 2 crore or more registered users, or gaming with 50 lakh or more. A small shop is below that; the 12-month period is its own choice.

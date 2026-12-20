@@ -2,7 +2,9 @@
   "_assumptions": [
     "Retention values are business choices, not legal advice.",
     "The privacy contact is a demo address.",
-    "Order records are kept for 8 years from each order date for accounting and tax. 8 is a business choice for the demo, not legal advice; no specific tax rule was checked."
+    "Order records: kept for the longer of (a) 72 months after the due date of the annual return for the order's financial year (CGST Act s.36, read from secondary sources) and (b) 8 years from the order date. The 8-year floor is a business choice; the income-tax and company-law periods were not checked.",
+    "Logs and personal data: DPDP Rule 8(3) (checked against the Gazette text, G.S.R. 846(E)) asks to keep them at least one year from the processing, then erase unless another law needs longer. It starts on 13 May 2027 (Rule 1(4), eighteen months after 13 Nov 2025). The shop does not yet hold personal fields after an erasure request; see docs/DPDP_MAPPING.md.",
+    "grievance_response_days is a demo commitment; Rule 14(3) says the published period must not exceed 90 days."
   ],
   "retention": {
     "inactive_months": 12,
@@ -34,6 +36,11 @@
     "kn"
   ],
   "legal_hold": {
+    "gst_retention_months": 72,
     "orders_years": 8
-  }
+  },
+  "logs": {
+    "min_retention_days": 365
+  },
+  "grievance_response_days": 30
 }

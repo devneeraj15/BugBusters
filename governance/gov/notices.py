@@ -63,6 +63,40 @@ def render_retention_notice(person: Dict, last_activity: str, erase_at: str, hou
     return body.strip() + "\n\n" + GUIDANCE_NOTICE + "\n"
 
 
+NOTICE_PURPOSES = [
+    ("marketing_sms", "Marketing text messages", ["name", "phone number"], "Send you promotional text messages.", True),
+    ("marketing_email", "Marketing emails", ["name", "email address"], "Send you promotional emails.", True),
+    ("analytics", "Usage analytics", ["user ID", "counts of your orders and activity"], "Count how the shop is used. Never done for anyone under 18.", True),
+    ("order_fulfilment", "Orders and delivery", ["name", "phone number", "delivery address", "items and amounts"], "Deliver what you ordered and keep order records for accounting and tax.", False),
+    ("support", "Support", ["name", "phone number or email", "the text of your messages"], "Answer your support requests.", False),
+    ("security_logging", "Security records", ["user ID", "time and type of each request"], "Detect misuse and keep an audit trail. No name or phone is stored here.", False),
+]
+
+
+def consent_notice(cfg: Dict) -> Dict:
+    """Draft privacy notice shaped on DPDP Rule 3 (itemised data, purposes, withdrawal, rights, complaint). Pure."""
+    contact = cfg.get("privacy_contact", "")
+    days = int(cfg.get("grievance_response_days", 30))
+    return {
+        "language": "en",
+        "title": "How this shop uses your personal data",
+        "purposes": [{"purpose": p, "label": lab, "data": data, "why": why, "optional": opt}
+                     for p, lab, data, why, opt in NOTICE_PURPOSES],
+        "withdraw": "Press Stop next to a choice on the Consent page. It takes one click, the same as Allow. "
+                    "To remove the details needed to run the service, ask for deletion on the Data and deletion page.",
+        "rights": "Deletion: use the Data and deletion page. Seeing a copy of your data, correcting it, or naming someone to act for you "
+                  "are not built into this demo; ask at %s." % contact,
+        "grievance": "Write to %s. We aim to answer within %d days (the Rules cap the published period at 90 days)." % (contact, days),
+        "complaint": "You may also complain to the Data Protection Board of India. This demo does not file complaints for you.",
+        "kept_by_law": "Order records stay for accounting and tax without your name, phone or address. Security records hold only IDs.",
+        "grievance_days": days,
+        "contact": contact,
+        "other_languages": "Only English is written out here. Hindi and Kannada versions of this notice still need to be drafted and reviewed.",
+        "status": "DRAFT shaped on Rule 3 of the DPDP Rules 2025. Rule 3 is not in force until about 13 May 2027 and the wording was read from a third-party copy.",
+        "guidance": GUIDANCE_NOTICE,
+    }
+
+
 def render_regulator_draft(incident: Dict, contact: str) -> Dict:
     """Structured draft plus a markdown rendering. Stamped DRAFT / GUIDANCE ONLY."""
     categories = sorted({label(f, "en") for f in incident["fields"]})
@@ -82,6 +116,17 @@ def render_regulator_draft(incident: Dict, contact: str) -> Dict:
             "Per-person plain-language alerts drafted and stored in English; Hindi and Kannada versions render on request. All need human review before sending.",
             "Recommended next step: review the actor's access. The tool does not block or flag the actor on its own unless export blocking is switched on.",
         ],
+        "board_intimation": {
+            "step_1": "Without delay after becoming aware: describe the breach (nature, extent, timing, location, likely impact). This draft covers it.",
+            "step_2": "Within 72 hours of becoming aware (longer only if the Board allows it on a written request): the updated details below.",
+        },
+        "location_of_occurrence": "%s table of the shop database, read through %s" % (incident.get("table", "customer"), incident["endpoint"]),
+        "broad_facts_and_reasons": "A single actor read far more rows than normal in a short time. The reason is not yet known and needs human review.",
+        "findings_about_person_responsible": "To be completed by a person. Actor recorded in the logs: %s." % incident["actor"],
+        "remedial_measures_to_prevent_recurrence": "To be completed by a person after review. Options this tool offers: block exports above a set size, review who may read the customer table.",
+        "intimations_to_data_principals": {"drafted": incident["people_count"], "sent": 0,
+                                           "note": "This tool drafts the per-person messages and sends none. Update this once they are sent."},
+        "no_risk_threshold": "The DPDP Act has no 'low risk' exception: every personal data breach is reportable once the Rules are in force.",
         "contact": contact,
         "detailed_report_due": incident["board_report_due"],
         "report_window_hours": 72,
@@ -104,6 +149,16 @@ def _markdown(d: Dict) -> str:
              "- **Rules fired:** %s" % ", ".join(d["rules_fired"]),
              "- **Measures taken:**"]
     lines += ["  - %s" % m for m in d["measures_taken"]]
+    bi = d["board_intimation"]
+    iw = d["intimations_to_data_principals"]
+    lines += ["- **Location of the breach:** %s" % d["location_of_occurrence"],
+              "- **Broad facts and reasons:** %s" % d["broad_facts_and_reasons"],
+              "- **Findings about the person responsible:** %s" % d["findings_about_person_responsible"],
+              "- **Remedial measures to prevent a repeat:** %s" % d["remedial_measures_to_prevent_recurrence"],
+              "- **Messages to affected people:** %d drafted, %d sent. %s" % (iw["drafted"], iw["sent"], iw["note"]),
+              "- **Telling the Board, step 1:** %s" % bi["step_1"],
+              "- **Telling the Board, step 2:** %s" % bi["step_2"],
+              "- **Note:** %s" % d["no_risk_threshold"]]
     lines += ["- **Contact:** %s" % d["contact"],
               "- **Detailed report due:** %s (72 hours after detection)" % d["detailed_report_due"],
               "- **Countdown:** %s" % d["countdown"],

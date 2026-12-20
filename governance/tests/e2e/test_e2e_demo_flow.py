@@ -134,7 +134,7 @@ class TestSummaryAndLegalHold(GovernedServerTestBase):
         self.post_json("/gov/api/erasure/" + UID, {"trigger": "on_demand", **PIN})
         code, after = self.get_json("/gov/api/legal-hold/" + UID)
         self.assertEqual((after["count"], after["total"]), (before["count"], before["total"]))   # nothing lost
-        self.assertEqual(set(after["orders"][0]), {"id", "item", "amount", "status", "created_at", "keep_until"})
+        self.assertEqual(set(after["orders"][0]), {"id", "item", "amount", "status", "created_at", "keep_until", "gst_minimum_until", "rule_8_3_personal_data_until"})
         self.assertEqual(after["orders"][0]["keep_until"][5:], after["orders"][0]["created_at"][5:10])
         self.assertEqual(int(after["orders"][0]["keep_until"][:4]) - int(after["orders"][0]["created_at"][:4]), 8)
         self.assertEqual(self.get_json("/gov/api/legal-hold/user_999999")[0], 404)

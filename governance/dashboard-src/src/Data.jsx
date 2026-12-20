@@ -219,11 +219,12 @@ export default function Data() {
           <Tile value={"₹" + hold.total.toLocaleString("en-IN")} label="total order value" />
           <Tile value={hold.years + " years"} label="kept from each order date" />
         </div>
+        {hold.logs && <p className="muted"><strong>Logs.</strong> {hold.logs.text}</p>}
         {hold.orders.length > 0 && (
           <Details summary={"Show the " + hold.count + " kept orders"}>
             <p className="muted">Order records carry no name, phone or address after erasure. Before erasure these rows still show the delivery details elsewhere.</p>
-            <Table caption="Orders kept" head={["Order", "Item", "Amount", "Status", "Order date", "Kept until"]}
-              rows={hold.orders.map(o => [o.id, o.item, "₹" + (o.amount ?? 0).toLocaleString("en-IN"), o.status, niceTime(o.created_at).slice(0, 10), o.keep_until || "-"])} />
+            <Table caption="Orders kept" head={["Order", "Item", "Amount", "Status", "Order date", "GST minimum", "Kept until", "DPDP Rule 8(3): personal details until"]}
+              rows={hold.orders.map(o => [o.id, o.item, "₹" + (o.amount ?? 0).toLocaleString("en-IN"), o.status, niceTime(o.created_at).slice(0, 10), o.gst_minimum_until || "-", o.keep_until || "-", o.rule_8_3_personal_data_until || "-"])} />
           </Details>
         )}
       </Card>

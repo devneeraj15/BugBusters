@@ -121,3 +121,15 @@ A plain-words message in English, Hindi or Kannada: what was deleted, what was k
 
 **Q30. Why no tokens or per-user encryption keys, as in the original plan?**
 The shop app stores names and phones in plain text in several places we may not change. Destroying a key would not make those copies unreadable. It would help for new data and backups; that is in `DESIGN.md` section 8.
+
+## DPDP and the May 2027 date
+
+**Q31. Does this make a shop DPDP compliant?** No. It shows what the Rules ask, what the app already does, and what is missing, with a countdown to 13 May 2027 when Rules 3 and 5 to 16 start to apply. It says so on every page.
+
+**Q32. How did you check the rules?** First from a third-party copy, then re-read against the Gazette notification G.S.R. 846(E). That caught two things: Rule 8(3) also says erase after the year, and its example keeps order details even if the person deletes the account.
+
+**Q33. What is the biggest gap?** Rule 8(3). Erasing personal details on request conflicts with keeping them one year for State access purposes. We show the gap, the date, and the two options (docs/DPDP_MAPPING.md) instead of guessing.
+
+**Q34. How long do you keep order records?** The longer of 72 months after the annual-return due date for that financial year (CGST s.36) and 8 years from the order date. Each order shows both dates. The 8-year floor is our choice; other laws were not checked.
+
+**Q35. Why is analytics blocked for children when a guardian agrees?** Act s.9(3) bars tracking or behavioural monitoring of children; the exemptions in the Fourth Schedule are for clinics, schools and similar, not shops.

@@ -29,6 +29,7 @@ export const eventLabel = t => EVENT_LABELS[t] || t;
 export const BLOCK_REASONS = {
   not_recorded: "no consent has been recorded yet", consent_withdrawn: "consent was withdrawn",
   minor_no_guardian: "this person is under 18 and has no verified guardian",
+  minor_tracking_barred: "analytics tracking of anyone under 18 is not allowed, even with a guardian",
 };
 export const blockReason = r => BLOCK_REASONS[r] || r;
 

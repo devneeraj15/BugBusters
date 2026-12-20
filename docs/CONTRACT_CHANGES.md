@@ -58,3 +58,12 @@ None.
 - `GET /gov/api/legal-hold/<uid>`: the order records kept for accounting and tax (order id, item, amount, status, date, keep-until).
 - Ledger event types: `vendor.deletion_requested`, `vendor.deletion_pending`, `vendor.deletion_acknowledged` (attempt number and HTTP status only).
 - `policy.json`: `legal_hold.orders_years` (8, a business assumption).
+
+## DPDP alignment
+
+- `GET /gov/api/dpdp-readiness[?as_of=YYYY-MM-DD]`: `{as_of, published, deadline: "2027-05-13", days_left, deadline_passed, timeline[], counts{built|partial|gap|not_applicable}, rules[{rule, title, in_force_from, in_force, status, build, gap, action}], source, date_note, guidance}`. 400 on a bad date.
+- `GET /gov/api/notice`: draft privacy notice shaped on Rule 3 (`purposes[{purpose,label,data[],why,optional}]`, `withdraw`, `rights`, `grievance`, `complaint`, `kept_by_law`, `grievance_days`, `status`).
+- `GET /gov/api/legal-hold/<uid>`: orders gain `gst_minimum_until` and `rule_8_3_personal_data_until`; response gains `gst_months` and `logs{min_days, text, rule_8_3_from}`.
+- Regulator draft gains `board_intimation{step_1,step_2}`, `location_of_occurrence`, `broad_facts_and_reasons`, `findings_about_person_responsible`, `remedial_measures_to_prevent_recurrence`, `intimations_to_data_principals{drafted,sent,note}`, `no_risk_threshold`. Alert drafts gain a "What we have done so far" paragraph.
+- `policy.json`: `legal_hold{gst_retention_months, orders_years}`, `logs{min_retention_days}`, `grievance_response_days`. The server refuses to start if `notice_hours` < 48, `grievance_response_days` > 90 or `min_retention_days` < 365.
+- Consent decision: new reason `minor_tracking_barred` (analytics for under-18s, guardian or not).
