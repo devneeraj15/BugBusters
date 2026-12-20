@@ -803,7 +803,7 @@ export default function BeforeAfterDiorama3D({
 
     const animate = now => {
       rafId = requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - prevTime) / 1000));
       prevTime = now;
       if (!visible) return;
 
