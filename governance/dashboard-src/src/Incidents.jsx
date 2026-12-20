@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { FIXTURES, USER, api, getActiveUser } from "./api.js";
+import { USER, api, getActiveUser, rawFetch } from "./api.js";
 import { fieldLabel, niceTime, RULE_HELP, SEVERITY } from "./labels.js";
 import { Badge, Card, Details, Icon, Notice, Spinner, Table } from "./ui.jsx";
 
@@ -37,7 +37,7 @@ export default function Incidents({ session }) {
     setSimulating(true);
     setMsg(null);
     try {
-      const r = await fetch("/api/admin/export?table=users", {
+      const r = await rawFetch("/api/admin/export?table=users", {
         headers: { "X-Actor": "staff_9" },
       });
       if (r.ok || r.status === 403) {
@@ -134,7 +134,7 @@ export default function Incidents({ session }) {
       {list.length === 0 ? (
         <Card title="No open incidents">
           <p className="muted">All monitored API endpoints and access logs are currently within normal thresholds.</p>
-          {isOperator && !FIXTURES && (
+          {isOperator && (
             <div className="sandbox-bar" style={{ marginTop: 14 }}>
               <div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink)" }}>
