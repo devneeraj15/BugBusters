@@ -46,6 +46,13 @@ const LIMITS = [
 ];
 
 export default function LandingPage({ lang, setLang, session, onNavigate, onQuickDemo }) {
+  // Deep link: /gov/#3d (or #diorama-3d) opens the landing page already scrolled to the 3D section.
+  React.useEffect(() => {
+    if (!/^#(3d|diorama-3d)$/.test(location.hash)) return;
+    const t = setTimeout(() => document.getElementById("diorama-3d")?.scrollIntoView({ block: "start" }), 400);
+    return () => clearTimeout(t);
+  }, []);
+
   const scrollTo = id => {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
