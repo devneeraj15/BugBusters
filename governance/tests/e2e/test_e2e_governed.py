@@ -133,7 +133,11 @@ class TestConsentAndLedgerE2E(GovernedServerTestBase):
         root_api_code, root_api_body, _ = _http(self.base + "/")
         self.assertEqual(root_api_code, 404)
         self.assertEqual(json.loads(root_api_body.decode("utf-8")), {"error": "not found"})
-        js_code, js_body, _ = _http(self.base + "/gov/app.js")
+        # The React build: index.html names a hashed script; that bundle must be served and call the consent API.
+        import re as _re
+        src = _re.search(rb'src="(/gov/assets/[^"]+\.js)"', dash_html)
+        self.assertIsNotNone(src, "index.html does not reference a built script")
+        js_code, js_body, _ = _http(self.base + src.group(1).decode())
         self.assertEqual(js_code, 200)
         self.assertIn(b"/gov/api/consent/", js_body)
 

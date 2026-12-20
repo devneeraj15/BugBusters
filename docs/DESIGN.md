@@ -137,7 +137,22 @@ Two details that matter:
 | Machine-learning anomaly detection | No labelled incidents to learn from |
 | A background scheduler thread | A person runs retention; easier to demonstrate and to reason about |
 
-## 7. If this were to grow
+## 7. How this scales (and why we did not build it now)
+
+Questions about queues and load balancers are fair, so here is the honest position: both are the right
+answer for a bigger system, and both would make this one worse.
+
+| Piece | Why not now | What it would look like |
+|---|---|---|
+| **Kafka or another queue** | The app is one process on SQLite. A broker is one more thing to run (Docker is not even installed on the build machine), and erasure is all-or-nothing: we only issue the certificate after a re-scan and a rollback-safe check. Making that asynchronous makes the guarantee harder to keep | Each place (database, logs, cache, vendor API) becomes a connector worker reading from a queue. The orchestrator becomes a coordinator that waits for every worker, retries, and only then signs. A failed vendor call is stored as `pending_vendor_ack` on the certificate |
+| **Load balancer, several instances** | State lives in one SQLite file and one in-process lock. Two instances would race on the ledger chain (each row hashes the previous one) and on the erasure lock | Move `governance.db` and the seed data to Postgres. The ledger append becomes one serialised statement, and erasure takes a database advisory lock per person. Then any number of stateless instances can sit behind a balancer |
+| **What we did instead** | A small in-process scan with a live "re-scan every 5 seconds" view | Enough to show the idea and keep erasure atomic |
+
+Order of work if it grew: Postgres first (it unlocks both), then the connector interface, then a queue,
+then more instances. Doing it in the other order would build load balancing on top of a store that cannot
+share state.
+
+## 8. If this were to grow
 
 1. Replace the demo PIN with real sign-in; derive the actor from the session, not a header.
 2. Anchor the ledger head outside the host (a timestamp service or a second system).

@@ -7,3 +7,6 @@ governance/keys/
 *.tmp
 __pycache__/
 *.pyc
+
+node_modules/
+governance/dashboard-src/node_modules/
