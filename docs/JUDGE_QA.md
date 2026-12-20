@@ -9,7 +9,7 @@ orders worth Rs 848,713, 80 orders worth Rs 70,470 in November 2026, judge user 
 ## About the approach
 
 **Q1. Your Phase 1 plan used FastAPI, React, Postgres, Redis and crypto-shredding. Why is the build different?**
-The Phase 2 problem gave us a real shop app (standard-library Python and SQLite) and said plug into it, do not rewrite it. Adding a new stack would mean rewriting the app. So ConsentMesh runs in the same process. Crypto-shredding was dropped because the seed data is already plaintext: destroying a key cannot make it unreadable. It would help new data and backups, which is in `DESIGN.md` section 7.
+The Phase 2 problem gave us a real shop app (standard-library Python and SQLite) and said plug into it, do not rewrite it. Adding a new stack would mean rewriting the app. So ConsentMesh runs in the same process. Crypto-shredding was dropped because the seed data is already plaintext: destroying a key cannot make it unreadable. It would help new data and backups, which is in `DESIGN.md` section 8.
 
 **Q2. How do you know you did not change the app?**
 `app.py` is pinned by SHA-256 (`4d2e138f...`). The server refuses to start if it differs, `verify_submission.sh` checks it, and a test compares our server's answers with the raw seed's, byte for byte. Show: the hash line in the demo output.
@@ -19,6 +19,9 @@ The Phase 2 problem gave us a real shop app (standard-library Python and SQLite)
 
 **Q4. Is this a product or a demo?**
 A working prototype of the three promises against a realistic app. The stand-ins (demo PIN, actor from a header, simulated clock) are labelled on the dashboard and in `LIMITATIONS.md`.
+
+**Q4b. Why no Kafka or load balancer? Would it scale?**
+Not as built, and we chose that. It is one process on SQLite, so two copies behind a balancer would race on the ledger chain and the erasure lock. Erasure is also all-or-nothing: the certificate is only signed after a clean re-scan, and a queue makes that harder to promise. The path to scale is in `DESIGN.md` section 7: Postgres first, then a connector interface, then a queue, then more instances. Show: the live re-scan view for the idea of "always checking".
 
 ## Consent
 

@@ -7,7 +7,9 @@
 <style>
   :root { --ink:#1b1f24; --muted:#59636e; --line:#d0d7de; --accent:#0b57d0; --warn:#fff3cd; --ok:#1a7f37; --bad:#cf222e; }
   body { font:15px/1.5 system-ui,sans-serif; color:var(--ink); margin:0; }
-  header { padding:.7em 1em; border-bottom:1px solid var(--line); }
+  header { padding:.7em 1em; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:.6em; flex-wrap:wrap; }
+  header .spacer { flex:1; }
+  header select { font:inherit; padding:.3em .5em; border:1px solid var(--line); border-radius:6px; background:#fff; }
   .banner { background:var(--warn); padding:.5em 1em; font-size:.9em; }
   nav { display:flex; gap:.25em; padding:.5em 1em 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
   nav button { border:1px solid var(--line); border-bottom:none; background:#f6f8fa; padding:.5em 1em; cursor:pointer; border-radius:6px 6px 0 0; font:inherit; }
@@ -22,10 +24,45 @@
   .limits { border:1px solid var(--line); padding:.6em 1em; margin-top:1.5em; background:#f6f8fa; }
   pre { white-space:pre-wrap; background:#f6f8fa; padding:.7em; border:1px solid var(--line); overflow:auto; }
   .muted { color:var(--muted); }
+  :focus-visible { outline:3px solid #8cb4ff; outline-offset:2px; }
+  .controls { display:flex; gap:1em; align-items:center; flex-wrap:wrap; margin:.4em 0 .8em; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.6em; margin:.3em 0 .8em; }
+  .tile { border:1px solid var(--line); border-radius:8px; padding:.5em .8em; background:#fff; color:var(--muted); font-size:.9em; }
+  .tile b { display:block; font-size:1.8em; line-height:1.2; color:var(--ink); }
+  .tile b.ok { color:var(--ok); } .tile b.bad { color:var(--bad); }
+  .lmap { width:100%; height:auto; max-width:760px; display:block; border:1px solid var(--line); border-radius:8px; background:#fbfcfd; }
+  .lmap .edge { stroke-width:2; } .lmap .edge.none { stroke:#c4cbd2; stroke-dasharray:4 4; stroke-width:1.5; }
+  .lmap .edge.holds { stroke:#bf6a00; } .lmap .edge.kept { stroke:#0b57d0; } .lmap .edge.cleared { stroke:#1a7f37; }
+  .lmap .node rect { stroke-width:2; }
+  .lmap .node.holds rect { fill:#fff4e5; stroke:#bf6a00; } .lmap .node.kept rect { fill:#e8f0fe; stroke:#0b57d0; }
+  .lmap .node.cleared rect { fill:#e6f4ea; stroke:#1a7f37; } .lmap .node.none rect { fill:#f6f8fa; stroke:#8c959f; }
+  .lmap .n1 { font:600 12px system-ui,sans-serif; fill:#1b1f24; } .lmap .n2 { font:11.5px system-ui,sans-serif; fill:#3d4650; }
+  .lmap .hub { fill:#0b57d0; } .lmap .hub1 { font:700 15px system-ui,sans-serif; fill:#fff; } .lmap .hub2 { font:12px system-ui,sans-serif; fill:#dbe7ff; }
+  .lmap .node.cleared { animation:pop .7s ease-out; transform-box:fill-box; }
+  @keyframes pop { 0% { opacity:.2; } 100% { opacity:1; } }
+  .legend { list-style:none; display:flex; flex-wrap:wrap; gap:.4em 1.2em; padding:0; margin:.6em 0 1em; font-size:.88em; color:var(--muted); }
+  .legend .sw { display:inline-block; width:.9em; height:.9em; border-radius:3px; border:2px solid; margin-right:.4em; vertical-align:-.1em; }
+  .sw.holds { background:#fff4e5; border-color:#bf6a00; } .sw.kept { background:#e8f0fe; border-color:#0b57d0; }
+  .sw.cleared { background:#e6f4ea; border-color:#1a7f37; } .sw.none { background:#f6f8fa; border-color:#8c959f; }
+  .flash { background:#e6f4ea; border:1px solid #1a7f37; border-radius:6px; padding:.6em .9em; }
+  .working { margin:.6em 0; padding:.6em .9em; border:1px solid var(--line); border-radius:6px; background:#f6f8fa; }
+  .spin { display:inline-block; width:.9em; height:.9em; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-.1em; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  @media (max-width:700px) {
+    main { padding:.7em; }
+    nav { flex-wrap:nowrap; overflow-x:auto; }
+    nav button { white-space:nowrap; min-height:44px; }
+    button.act, header select { min-height:44px; }
+    .tiles { grid-template-columns:repeat(3,1fr); } .tile { padding:.4em .5em; font-size:.8em; } .tile b { font-size:1.5em; }
+  }
+  @media (prefers-reduced-motion:reduce) { .lmap .node.cleared, .spin { animation:none; } }
 </style>
 </head>
 <body>
-<header><strong>ConsentMesh</strong> <span class="muted">data-principal portal and staff dashboard</span></header>
+<header><strong>ConsentMesh</strong> <span class="muted">data-principal portal and staff dashboard</span><span class="spacer"></span>
+  <label class="muted" for="lang">Language</label>
+  <select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></header>
 <div class="banner" id="banner" role="note"></div>
 <nav role="tablist" aria-label="Dashboard sections">
   <button role="tab" id="tab-consent" aria-controls="view" data-tab="consent" aria-selected="true">Consent</button>
