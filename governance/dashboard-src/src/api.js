@@ -6,8 +6,10 @@ export const GUIDANCE = "Guidance only. This tool helps with privacy tasks; it d
 const FIXTURE_FILES = [
   [/^\/gov\/api\/datamap$/, "datamap"], [/^\/gov\/api\/consent\//, "consent_user_402"],
   [/^\/gov\/api\/ledger\/verify/, "ledger_verify"], [/^\/gov\/api\/ledger/, "ledger"],
-  [/^\/gov\/api\/lineage\//, "lineage_user_402"], [/^\/gov\/api\/erasure\/[^/]+\/summary/, "erasure_summary"], [/^\/gov\/api\/legal-hold\//, "legal_hold"],
-  [/^\/gov\/api\/vendor\//, "vendor_status"], [/^\/gov\/api\/dpdp-readiness/, "dpdp_readiness"], [/^\/gov\/api\/hold\//, "hold_status"], [/^\/gov\/api\/notice$/, "notice"], [/^\/gov\/api\/erasure$/, "erasure"],
+  [/^\/gov\/api\/lineage\//, "lineage_user_402"], [/^\/gov\/api\/erasure\/[^/]+\/summary/, "erasure_summary"],
+  [/^\/gov\/api\/legal-hold\//, "legal_hold"], [/^\/gov\/api\/vendor\//, "vendor_status"],
+  [/^\/gov\/api\/dpdp-readiness/, "dpdp_readiness"], [/^\/gov\/api\/hold\//, "hold_status"],
+  [/^\/gov\/api\/notice$/, "notice"], [/^\/gov\/api\/erasure$/, "erasure"],
   [/^\/gov\/api\/certificates\/[^/]+\/verify$/, "cert_verify"], [/^\/gov\/api\/minors$/, "minors"],
   [/^\/gov\/api\/at-rest-scan$/, "at_rest_scan"], [/^\/gov\/api\/certificates\//, "certificate"],
   [/^\/gov\/api\/incidents\/[^/]+\/alerts/, "alerts_user_402"],
@@ -15,10 +17,16 @@ const FIXTURE_FILES = [
   [/^\/gov\/api\/outbox/, "outbox"],
 ];
 
+export const getActiveUser = session => (session && session.subjectId) || USER;
+export const getVerifiedBy = session => (session && session.verifiedBy) || "demo_pin";
+
 export async function api(path, opts) {
   if (FIXTURES) {
     if (opts && opts.method === "POST") throw new Error("Actions need the live server (this is sample data).");
-    const hit = FIXTURE_FILES.find(([re]) => re.test(path.split("?")[0]));
+    const clean = path.split("?")[0];
+    if (clean === "/gov/api/health") return { ok: true, guidance: GUIDANCE };
+    if (clean === "/gov/api/pubkey") return { algorithm: "Ed25519", fingerprint: "fixture-demo-key", public_key_b64: "" };
+    const hit = FIXTURE_FILES.find(([re]) => re.test(clean));
     if (!hit) throw new Error("No sample data for " + path);
     return (await fetch("/gov/fixtures/" + hit[1] + ".json")).json();
   }
